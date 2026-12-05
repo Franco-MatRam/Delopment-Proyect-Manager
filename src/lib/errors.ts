@@ -20,6 +20,10 @@ const messages = {
   delete_conflict: 'La rama cambió en otra sesión. Cierra la confirmación y vuelve a revisarla.',
   invalid_input: 'Revisa los datos introducidos y vuelve a intentarlo.',
   forbidden: 'No tienes permiso para realizar esta operación en el proyecto.',
+  session_expired: 'La sesión ya no es válida. Vuelve a iniciar sesión.',
+  connection: 'No se pudo conectar con Supabase. Comprueba la conexión y vuelve a intentarlo.',
+  database_setup:
+    'La API de Supabase no está disponible para esta operación. Revisa la Data API y las migraciones.',
   database: 'No pudimos completar la operación en Supabase. Vuelve a intentarlo.',
   storage:
     'No pudimos acceder a los datos de este navegador. Comprueba que el almacenamiento esté habilitado.',
@@ -48,14 +52,21 @@ export function isConflict(error: unknown) {
   )
 }
 
-export function fromDatabaseError(error: { code: string; message: string }) {
+export function fromDatabaseError(error: { code: string; message: string }, status: number) {
+  if ([0, 502, 503, 504].includes(status)) return new WorkspaceError('connection')
+  if (status === 404 || ['PGRST106', 'PGRST202', 'PGRST205'].includes(error.code)) {
+    return new WorkspaceError('database_setup')
+  }
   if (
     (error.code === 'PT409' || error.code === 'PT422') &&
     Object.hasOwn(messages, error.message)
   ) {
     return new WorkspaceError(error.message as ErrorCode)
   }
-  if (error.code === '42501' || error.code === 'PGRST301') return new WorkspaceError('forbidden')
+  if (['PGRST301', 'PGRST302', 'PGRST303'].includes(error.code)) {
+    return new WorkspaceError('session_expired')
+  }
+  if (error.code === '42501') return new WorkspaceError('forbidden')
   if (['23514', '22P02', '23502', '22003', '22007', '22008', '22023'].includes(error.code)) {
     return new WorkspaceError('invalid_input')
   }

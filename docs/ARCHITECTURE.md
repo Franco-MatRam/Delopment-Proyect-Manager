@@ -2,7 +2,8 @@
 
 Project Manager es una SPA de React/TypeScript en un monolito modular. No requiere un backend
 propio: Vite sirve el frontend; el modo conectado usa la autenticación, el SQL transaccional y la
-API PostgREST de Supabase. Esta entrega no configura el servicio remoto.
+API PostgREST de Supabase. La [guía de configuración](SUPABASE_SETUP.md) distingue la preparación
+local del despliegue autorizado.
 
 | Área                                          | Responsabilidad                                                                             |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -19,6 +20,9 @@ API PostgREST de Supabase. Esta entrega no configura el servicio remoto.
 una base IndexedDB exclusiva y una transacción de lectura/escritura por mutación. No guarda
 sesiones ni se mezcla con datos conectados. En modo conectado el adaptador invoca RPC tipados y
 valida sus resultados con Zod. Los componentes de WBS no dependen de la tecnología de almacenamiento.
+Vite solo entrega al navegador la configuración pública validada. El cliente conectado centraliza
+Auth y PostgREST y conserva la sesión en el navegador por origen de la aplicación e instancia.
+Las demás capas usan el repositorio y el acceso de sesión sin llamar al SDK.
 
 TanStack Query gestiona el conjunto de proyectos del usuario y una caché WBS por UUID de proyecto.
 Vuelve a leer tras una escritura o al recuperar el foco/conexión y no reejecuta mutaciones

@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createClient } from '@supabase/supabase-js'
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { InlineError, LoadingState } from '../components/ui/Notice'
 import { SignIn } from '../features/auth/SignIn'
 import { demoRepository } from '../lib/demo/repository'
-import type { Database } from '../lib/supabase/database'
-import { createSupabaseRepository } from '../lib/supabase/repository'
+import { createConnectedWorkspace } from '../lib/supabase/client'
+import type { ConnectedWorkspace, WorkspaceUser } from '../lib/supabase/client'
 import { WorkspaceFrame } from './layouts/WorkspaceFrame'
 import type { WorkspaceAccess } from './workspace-context'
 
 const config = __PM_CONFIG__
+const connectedWorkspace = config.mode === 'supabase' ? createConnectedWorkspace(config) : null
 
 function UserWorkspace({ access }: { access: WorkspaceAccess }) {
   const [client] = useState(
@@ -30,47 +29,47 @@ function UserWorkspace({ access }: { access: WorkspaceAccess }) {
   )
 }
 
-function ConnectedGate({ client }: { client: SupabaseClient<Database> }) {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
+function ConnectedGate({ workspace }: { workspace: ConnectedWorkspace }) {
+  const [user, setUser] = useState<WorkspaceUser | null | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
-  const [error, setError] = useState(false)
-  const [repository] = useState(() => createSupabaseRepository(client))
+  const [error, setError] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
 
   useEffect(() => {
     let live = true
     let receivedEvent = false
-    const { data } = client.auth.onAuthStateChange((event, next) => {
-      if (event === 'INITIAL_SESSION') return
+    const unsubscribe = workspace.subscribeToSession((next) => {
       receivedEvent = true
-      setError(false)
-      setSession(next)
+      setError('')
+      setUser(next)
     })
-    void client.auth.getSession().then(
-      ({ data, error }) => {
-        if (!live || receivedEvent) return
-        if (error) setError(true)
-        else setSession(data.session)
+    void workspace.restoreSession().then(
+      (currentUser) => {
+        if (live && !receivedEvent) setUser(currentUser)
       },
       () => {
-        if (live && !receivedEvent) setError(true)
+        if (live && !receivedEvent) {
+          setError('Comprueba la conexión con Supabase. Los datos de demostración no se cargarán.')
+        }
       },
     )
     return () => {
       live = false
-      data.subscription.unsubscribe()
+      unsubscribe()
     }
-  }, [client, attempt])
+  }, [workspace, attempt])
 
   if (error) {
     return (
       <main className="gate">
         <article className="gate-card">
           <h1>No se pudo verificar la sesión</h1>
-          <p>Comprueba la conexión con Supabase. Los datos de demostración no se cargarán.</p>
+          <InlineError>{error}</InlineError>
           <button
             className="button button-primary"
+            disabled={signingOut}
             onClick={() => {
-              setError(false)
+              setError('')
               setAttempt((value) => value + 1)
             }}
           >
@@ -78,10 +77,20 @@ function ConnectedGate({ client }: { client: SupabaseClient<Database> }) {
           </button>
           <button
             className="button button-secondary"
+            disabled={signingOut}
             onClick={async () => {
-              await client.auth.signOut({ scope: 'local' }).catch(() => {})
-              setSession(null)
-              setError(false)
+              setSigningOut(true)
+              try {
+                await workspace.signOut()
+                setUser(null)
+                setError('')
+              } catch {
+                setError(
+                  'No pudimos cerrar la sesión. Comprueba la conexión y vuelve a intentarlo.',
+                )
+              } finally {
+                setSigningOut(false)
+              }
             }}
           >
             Volver al inicio de sesión
@@ -91,7 +100,7 @@ function ConnectedGate({ client }: { client: SupabaseClient<Database> }) {
     )
   }
 
-  if (session === undefined) {
+  if (user === undefined) {
     return (
       <main className="gate">
         <LoadingState label="Verificando sesión…" />
@@ -99,59 +108,35 @@ function ConnectedGate({ client }: { client: SupabaseClient<Database> }) {
     )
   }
 
-  if (session === null) {
-    return (
-      <SignIn
-        onSignIn={async (credentials) => {
-          const { error } = await client.auth.signInWithPassword(credentials)
-          if (error) {
-            throw new Error(
-              error.code === 'invalid_credentials'
-                ? 'El correo o la contraseña no son correctos.'
-                : 'No pudimos iniciar sesión en Supabase. Verifica la conexión e inténtalo de nuevo.',
-            )
-          }
-        }}
-      />
-    )
-  }
+  if (user === null) return <SignIn onSignIn={workspace.signIn} />
 
   return (
     <UserWorkspace
-      key={session.user.id}
+      key={user.id}
       access={{
         mode: 'supabase',
-        email: session.user.email ?? '',
-        repository,
-        signOut: async () => {
-          const { error } = await client.auth.signOut({ scope: 'local' })
-          if (error) throw error
-        },
+        email: user.email ?? '',
+        repository: workspace.repository,
+        signOut: workspace.signOut,
       }}
     />
   )
 }
 
-const client =
-  config.mode === 'supabase'
-    ? createClient<Database>(config.url, config.key, {
-        auth: { storage: window.sessionStorage, detectSessionInUrl: false },
-      })
-    : null
-
 export function RuntimeGate() {
   if (config.mode === 'demo') {
     return <UserWorkspace access={{ mode: 'demo', repository: demoRepository }} />
   }
-  if (client) return <ConnectedGate client={client} />
+  if (connectedWorkspace) return <ConnectedGate workspace={connectedWorkspace} />
 
   return (
     <main className="gate">
       <article className="gate-card">
-        <h1>Configuración de Supabase incompleta</h1>
+        <h1>Configuración de Supabase inválida o incompleta</h1>
         <InlineError>
-          Configura una URL válida y una clave pública de Supabase. Para usar la demostración deja
-          ambas variables vacías. Reinicia la aplicación después de cambiarlas.
+          Configura VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY con la URL del proyecto y su
+          clave pública. Para usar la demostración, elimina la URL y todas las claves de Supabase,
+          incluida la clave anon heredada si la tienes. Reinicia la aplicación.
         </InlineError>
       </article>
     </main>

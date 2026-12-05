@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+- Flujo de GitHub Actions para compilar el modo conectado y publicar en GitHub Pages sin cambiar
+  el modo local ni desplegar la base de datos.
+
+- Infraestructura de Supabase para la V0.1.1: cliente centralizado, compatibilidad con la clave
+  `anon` heredada, recuperación de sesión y errores de conexión sin cambiar al modo local.
+- Guía de instalación y suite optativa de Auth/PostgREST. Las seis migraciones existentes se
+  aplicaron y la suite pasó en la instancia alojada autorizada; no se incrementa la versión funcional.
+
 - La demostración local, los datos de ejemplo de SQL y el JSON de intercambio ilustran un
   proyecto de software general sin sobrescribir datos guardados ni precargar los proyectos nuevos.
 - Se incluye una plantilla JSON con el WBS completo de la demostración, importable como proyecto nuevo.

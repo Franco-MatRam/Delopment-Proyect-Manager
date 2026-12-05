@@ -82,6 +82,12 @@ membresías se leen por usuario. Un viewer no escribe. Los proyectos, membresía
 aceptan escrituras directas del rol autenticado. Los RPC de escritura comprueban la cuenta y el rol
 explícitamente. Los triggers escriben auditoría en la misma transacción; el cliente no puede
 inventarla, editarla ni eliminarla. Una eliminación de referencia conserva solo el valor anterior.
+`authenticated` recibe `SELECT` explícito para las lecturas protegidas por RLS y
+`EXECUTE` solo para los RPC públicos del espacio de trabajo. La edición directa de metadatos
+se limita a las columnas `display_name` y `preferences` del perfil propio. Ningún rol de
+navegador tiene privilegios sobre `fpm_private`. No se necesita el acceso automático a
+tablas nuevas. Consulta la [guía de Supabase](SUPABASE_SETUP.md) para configurar la instancia.
+
 `list_wbs_activity` exige membresía y pagina por `(created_at, id)` descendente, opcionalmente por
 elemento, acción o fecha. Solo devuelve nombres visibles de actores asociados a los eventos
 autorizados, no sus correos. La duplicación se registra en la copia; una importación registra

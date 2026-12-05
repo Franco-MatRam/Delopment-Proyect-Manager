@@ -36,7 +36,16 @@ export function WorkspaceFrame({ access }: { access: WorkspaceAccess }) {
 
   return (
     <div className={`workspace-frame ${collapsed ? 'sidebar-collapsed' : ''}`}>
-      <a className="skip-link" href="#workspace-content">
+      <a
+        className="skip-link"
+        href="#workspace-content"
+        onClick={(event) => {
+          const content = document.getElementById('workspace-content')
+          if (!content) return
+          event.preventDefault()
+          content.focus()
+        }}
+      >
         Saltar al contenido
       </a>
       <header className="app-chrome">

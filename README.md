@@ -63,17 +63,30 @@ No se implementan estados de ejecución, porcentajes de avance, cronograma ni m�
 planificación. El WBS distingue **Activos** y **Archivados** y permite seguir cambios mediante
 el historial. No se importan CSV ni se restaura una versión arbitraria del historial.
 
-## Supabase: modo conectado preparado, no habilitado
+## Supabase: modo conectado
 
-Se conservan el adaptador, la autenticación de usuarios autorizados, los roles por proyecto
-(owner, editor y viewer), RLS, auditoría y las [migraciones versionadas](supabase/migrations).
-No se ha configurado una instancia remota ni aplicado cambios en ella.
+Sigue la [guía de configuración y validación](docs/SUPABASE_SETUP.md) para usar un Supabase
+independiente desde dos PCs. El modo conectado requiere la URL del proyecto y una clave
+publishable, o la clave `anon` heredada, en `.env.local` a partir de [.env.example](.env.example). El
+inicio de sesión usa correo y contraseña de usuarios autorizados. Las políticas de la
+[base de datos](docs/DATABASE.md) aplican los roles owner, editor y viewer en cada proyecto.
 
-Para una futura validación autorizada, se necesita un esquema con todas las migraciones,
-registro público desactivado, una cuenta de pruebas y la URL y clave pública indicadas en
-[.env.example](.env.example). No se necesitan claves administrativas en el frontend. Si la
-configuración del modo conectado es incompleta o falla la conexión, la aplicación no pasa al
-modo local automáticamente. Consulta la [base de datos](docs/DATABASE.md) para los detalles.
+La demostración y Supabase no comparten datos. Una configuración incompleta o una conexión
+fallida no cambia a IndexedDB; tampoco se suben proyectos locales automáticamente. La suite
+conectada pasó en la instancia alojada autorizada.
+
+### Publicar el frontend en GitHub Pages
+
+1. En **Settings → Pages → Build and deployment**, selecciona **GitHub Actions**.
+2. En **Settings → Secrets and variables → Actions → Variables**, agrega las variables de
+   repositorio `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` de la instancia autorizada.
+   No subas el archivo de entorno ni uses una clave administrativa.
+3. El [flujo de publicación](.github/workflows/deploy-pages.yml) compila y despliega al subir
+   cambios a `main`. También se puede ejecutar desde **Actions → Publicar en GitHub Pages**
+   seleccionando `main`. No aplica migraciones ni modifica Supabase.
+4. Abre la URL que indique Pages, inicia sesión y recarga `/#/wbs` y `/#/settings` desde el
+   sitio publicado. Pages usa rutas con hash para que esas recargas no devuelvan un 404.
+   El desarrollo local conserva sus rutas actuales.
 
 ## Verificación
 
@@ -91,6 +104,8 @@ En Windows también puedes usar Microsoft Edge instalado: establece
 `$env:PM_PW_CHANNEL = 'msedge'` antes de ejecutar Playwright y omite la instalación de Chromium.
 Playwright inicia un servidor local en modo demostración. Las pruebas SQL ejecutan las migraciones
 reales en PostgreSQL efímero (PGlite), con roles y `auth.uid()` simulados; no contactan Supabase.
+La suite optativa `test:e2e:supabase` prueba Auth y PostgREST contra una instancia de pruebas
+configurada explícitamente; consulta [cómo ejecutarla](docs/SUPABASE_SETUP.md#6-validar-la-infraestructura).
 Para revisar la compilación en el navegador, usa `npm.cmd run preview`.
 
 Consulta [estado y lista de aprobación](docs/DEVELOPMENT_STATUS.md),

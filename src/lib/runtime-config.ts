@@ -1,5 +1,5 @@
-export type RuntimeConfig =
-  { mode: 'demo' } | { mode: 'invalid' } | { mode: 'supabase'; url: string; key: string }
+export type SupabaseConfig = { mode: 'supabase'; url: string; key: string }
+export type RuntimeConfig = { mode: 'demo' } | { mode: 'invalid' } | SupabaseConfig
 
 function isPublicKey(key: string) {
   if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true
@@ -15,23 +15,16 @@ function isPublicKey(key: string) {
   }
 }
 
-export function getRuntimeConfig(urlValue = '', keyValue = ''): RuntimeConfig {
+export function getRuntimeConfig(urlValue = '', publishableKey = '', anonKey = ''): RuntimeConfig {
   const url = urlValue.trim()
-  const key = keyValue.trim()
+  const key = publishableKey.trim() || anonKey.trim()
   if (!url && !key) return { mode: 'demo' }
+  // Accept an origin, not an Auth/Data API endpoint or a database connection string.
+  if (!/^https?:\/\/[^/@\\?#\s]+\/?$/i.test(url) || !isPublicKey(key)) return { mode: 'invalid' }
   try {
     const address = new URL(url)
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(address.hostname)
-    const secure = address.protocol === 'https:' || (local && address.protocol === 'http:')
-    if (
-      secure &&
-      !address.username &&
-      !address.password &&
-      address.pathname === '/' &&
-      !address.search &&
-      !address.hash &&
-      isPublicKey(key)
-    ) {
+    if (address.protocol === 'https:' || local) {
       return { mode: 'supabase', url: address.origin, key }
     }
   } catch {

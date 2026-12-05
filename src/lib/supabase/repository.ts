@@ -13,11 +13,12 @@ import type { Database } from './database'
 type RpcResponse = {
   data: unknown
   error: { code: string; message: string } | null
+  status: number
 }
 
 async function parseResponse<T>(response: PromiseLike<RpcResponse>, schema: z.ZodType<T>) {
-  const { data, error } = await response
-  if (error) throw fromDatabaseError(error)
+  const { data, error, status } = await response
+  if (error) throw fromDatabaseError(error, status)
   const parsed = schema.safeParse(data)
   if (!parsed.success) throw new WorkspaceError('database')
   return parsed.data

@@ -153,6 +153,64 @@ afterAll(async () => {
 })
 
 describe('PostgreSQL migrations and RPCs', () => {
+  it('enables RLS on all workspace tables and requires explicit grants without platform defaults', async () => {
+    await asAdmin()
+    const { rows: tables } = await db.query(`
+      select cls.relname as name, cls.relrowsecurity as rls,
+        has_table_privilege('anon', cls.oid, 'SELECT') as anonymous_read,
+        has_table_privilege('authenticated', cls.oid, 'SELECT') as signed_in_read,
+        has_table_privilege('authenticated', cls.oid, 'INSERT, UPDATE, DELETE, TRUNCATE') as direct_write
+      from pg_class as cls join pg_namespace as ns on ns.oid = cls.relnamespace
+      where ns.nspname in ('public', 'fpm_private') and cls.relkind = 'r'
+      order by ns.nspname, cls.relname
+    `)
+    expect(tables).toEqual(
+      [
+        ['wbs_imports', false],
+        ['wbs_reserved_positions', false],
+        ['activity_log', true],
+        ['profiles', true],
+        ['project_members', true],
+        ['projects', true],
+        ['wbs_items', true],
+        ['wbs_references', true],
+      ].map(([name, signedInRead]) => ({
+        name,
+        rls: true,
+        anonymous_read: false,
+        signed_in_read: signedInRead,
+        direct_write: false,
+      })),
+    )
+    const { rows: functions } = await db.query(`
+      select ns.nspname as schema,
+        bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')) as anonymous_execute,
+        bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')) as signed_in_execute,
+        bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) as any_signed_in_execute,
+        bool_and(coalesce('search_path=""' = any(p.proconfig), false)) as safe_search_path
+      from pg_proc as p join pg_namespace as ns on ns.oid = p.pronamespace
+      where ns.nspname in ('public', 'fpm_private')
+      group by ns.nspname
+      order by ns.nspname
+    `)
+    expect(functions).toEqual([
+      {
+        schema: 'fpm_private',
+        anonymous_execute: false,
+        signed_in_execute: false,
+        any_signed_in_execute: false,
+        safe_search_path: true,
+      },
+      {
+        schema: 'public',
+        anonymous_execute: false,
+        signed_in_execute: true,
+        any_signed_in_execute: true,
+        safe_search_path: true,
+      },
+    ])
+  })
+
   it('creates profiles for existing and new Auth users and limits reads to their own profile', async () => {
     for (const userId of [owner, outsider]) {
       await asUser(userId)
