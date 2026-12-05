@@ -1,0 +1,18 @@
+project_id = "general-project-manager"
+
+[api]
+schemas = ["public"]
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://127.0.0.1:5173"
+enable_signup = false
+
+[auth.email]
+enable_signup = false

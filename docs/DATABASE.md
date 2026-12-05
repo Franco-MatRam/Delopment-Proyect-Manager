@@ -1,0 +1,112 @@
+# Base de datos
+
+Las migraciones de [supabase/migrations](../supabase/migrations) apuntan a PostgreSQL 17; la
+restricción `NULLS NOT DISTINCT` requiere como mínimo PostgreSQL 15.
+
+| Tabla             | Responsabilidad                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `profiles`        | Perfil vinculado a Auth. Existe para usuarios previos y se crea al añadir una cuenta.   |
+| `projects`        | Datos de proyecto, creador y fechas administrativas.                                    |
+| `project_members` | Membresía única por proyecto/usuario con rol owner, editor o viewer.                    |
+| `wbs_items`       | UUID permanente, padre, posición, propiedades, archivado propio y versión.              |
+| `wbs_references`  | Enlaces HTTP(S) por UUID de elemento y marca de modificación para concurrencia.         |
+| `activity_log`    | Auditoría con elemento, actor, valores anterior/posterior y correlación de transacción. |
+
+## Jerarquía y concurrencia
+
+- La FK compuesta `(project_id, parent_id)` exige un padre del mismo proyecto. El trigger valida
+  el árbol final: el UUID y el proyecto son inmutables, no hay ciclos y un cambio de padre no puede
+  dejar ningún descendiente por debajo del cuarto nivel. Los RPC de creación y movimiento no
+  aceptan padres efectivamente archivados.
+- La posición es un entero desde cero y único entre hermanos, incluidas raíces. Los códigos
+  concatenan posiciones + 1 con un mínimo de dos dígitos. La migración de operaciones avanzadas
+  difiere el chequeo de unicidad hasta el final de la sentencia, permitiendo intercambiar
+  posiciones con un único `UPDATE`.
+  Mover reordena ambos grupos de hermanos; archivar no renumera ni elimina filas.
+- Archivar marca únicamente el nodo elegido. Sus descendientes se consideran archivados al
+  proyectar el árbol; no se cambian sus filas ni se pierden vínculos. Restaurar el nodo no restaura
+  un descendiente archivado por separado. Los RPC impiden editar o restaurar bajo un ancestro
+  archivado. No hay borrado directo desde el cliente; la eliminación permanente usa un RPC.
+- Los RPC de escritura de un proyecto bloquean la fila del proyecto y comprueban versión para
+  editar, archivar o restaurar. La edición de metadatos comprueba la marca `updated_at` exacta.
+  Las mutaciones obsoletas responden con HTTP 409. Un reintento de creación conserva el UUID de
+  la solicitud y no duplica filas. Crear un proyecto y asignar su propietario es atómico.
+- `apply_wbs_batch` autoriza owner/editor y verifica la selección antes de normalizar sus raíces.
+  Mover también verifica la versión del destino; duplicar comprueba el conjunto y la versión de
+  todos los descendientes. Los UUID de las copias se conservan en un reintento de la misma solicitud.
+  Las referencias existentes se copian con UUID nuevos en la misma transacción. Los triggers de
+  versión y auditoría registran únicamente los registros que cambian o se insertan.
+- Los autores de proyectos, elementos y referencias se conservan por FK; no borres desde Auth una
+  cuenta creadora sin decidir antes cómo conservar o reasignar su autoría. El actor del historial
+  puede ser nulo en tareas de administración y si se elimina una cuenta sin registros de autoría.
+
+La migración [20261204000100_wbs_consolidation.sql](../supabase/migrations/20261204000100_wbs_consolidation.sql)
+se aplica después de las tres anteriores. Amplía los tipos de referencia y actividad, vincula los
+eventos históricos del WBS a su elemento sin reescribir sus acciones o valores, e incorpora
+índices para la lectura por cursor. Los RPC anteriores conservan sus contratos.
+
+La migración [20261204000300_wbs_reference_categories.sql](../supabase/migrations/20261204000300_wbs_reference_categories.sql)
+amplía únicamente la restricción de `wbs_references.type`. Además de las claves heredadas,
+acepta `custom:<etiqueta>`, con una etiqueta de 1 a 80 caracteres sin espacios exteriores ni
+caracteres de control. No modifica valores existentes, funciones, roles ni auditoría. La
+restricción se aplica también a la importación, dentro de la misma transacción.
+
+## Escrituras de consolidación
+
+- `change_wbs_reference` bloquea el proyecto, exige owner/editor, comprueba que el elemento
+  pertenece al proyecto y está activo, y verifica `updated_at` para editar o eliminar.
+  Los enlaces y el historial de referencias no cambian si el elemento se reorganiza o archiva.
+- `import_wbs_structure` valida el grafo autocontenido, tipos, tamaños, UUID, posiciones y
+  enlaces al margen del cliente. Bloquea el destino, comprueba la revisión de la rama y añade
+  las raíces después de sus hermanos existentes. Los triggers y las FK verifican el árbol final.
+  Alta del proyecto y membresía, elementos, referencias y auditoría son parte de la operación.
+- `fpm_private.wbs_imports` guarda un recibo del servidor por solicitud confirmada (actor,
+  proyecto y huella del contenido). No se expone por la API. Permite reintentar la misma
+  solicitud sin insertar otro conjunto; las colisiones o reutilizaciones con otro contenido
+  no modifican datos.
+- `read_wbs_snapshot` lee metadatos, elementos y referencias en una sola instantánea.
+  Las copias descargadas no incluyen cuentas, permisos ni historial.
+- [La migración de eliminación](../supabase/migrations/20261204000200_wbs_permanent_deletion.sql)
+  incorpora `delete_wbs_branch`. Autoriza a owner/editor, verifica el archivado efectivo, el código
+  y las versiones de toda la rama. Elimina sus elementos y referencias propias; una dependencia
+  con FK restrictiva revierte la operación completa. La actividad anterior se conserva.
+- `fpm_private.wbs_reserved_positions` guarda el hueco de la rama eliminada por proyecto y padre.
+  El alta, la duplicación, la importación y los movimientos omiten las posiciones reservadas.
+  IndexedDB aplica la misma regla. Los códigos siguen siendo posicionales: un movimiento explícito
+  de un ancestro puede cambiar el prefijo de toda su jerarquía.
+
+## Acceso y auditoría
+
+Todos los datos privados tienen RLS. Un miembro solo lee el proyecto y sus datos; los perfiles y
+membresías se leen por usuario. Un viewer no escribe. Los proyectos, membresías y elementos no
+aceptan escrituras directas del rol autenticado. Los RPC de escritura comprueban la cuenta y el rol
+explícitamente. Los triggers escriben auditoría en la misma transacción; el cliente no puede
+inventarla, editarla ni eliminarla. Una eliminación de referencia conserva solo el valor anterior.
+`list_wbs_activity` exige membresía y pagina por `(created_at, id)` descendente, opcionalmente por
+elemento, acción o fecha. Solo devuelve nombres visibles de actores asociados a los eventos
+autorizados, no sus correos. La duplicación se registra en la copia; una importación registra
+la creación de cada elemento, las referencias y un evento resumen del proyecto.
+
+Las referencias solo admiten HTTP(S), sin credenciales en la autoridad, espacios ni caracteres
+de control. Project Manager abre enlaces validados en otra pestaña con `noopener noreferrer`. Las referencias
+antiguas no se reescriben; si una no supera la validación actual, no se presenta como enlace.
+La demostración no es una auditoría inviolable: IndexedDB conserva el registro operativo de esta
+versión, sin inventar un historial de los cambios anteriores.
+
+No se incluye administración de equipo en la interfaz. Si necesitas un editor o viewer **en tu
+Supabase autorizado**, crea primero su cuenta en Auth y realiza la asignación desde una sesión
+administrativa de SQL, con los UUID verificados:
+
+```sql
+insert into public.project_members (project_id, user_id, role)
+values ('<uuid-proyecto>', '<uuid-usuario>', 'editor');
+```
+
+No es necesario usar [seed.sql](../supabase/seed.sql) para crear un proyecto real. El seed no hace
+nada sin `fpm.demo_user_id`; en una instancia de pruebas local puede ejecutarse manualmente tras
+establecer ese parámetro de sesión al UUID de un usuario de pruebas existente.
+
+El `project_id` de la CLI de Supabase usa el identificador local `general-project-manager`
+para instalaciones nuevas. Si ya tienes un entorno Docker creado con el identificador anterior,
+conserva su configuración local para volver a acceder a sus volúmenes. Esto no cambia el
+identificador de los proyectos en las tablas ni vincula una instancia remota.

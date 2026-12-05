@@ -1,0 +1,25 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+farmgame-demostracion*.json
+project-manager-demostracion*.json
+# Copias y exportaciones que pueden contener datos de proyectos reales.
+*-copia-proyecto-????-??-??*.json
+*-wbs-????-??-??*.json
+*-wbs-????-??-??*.csv
+*-wbs-seleccion-????-??-??*.json
+*-wbs-seleccion-????-??-??*.csv
+/docs/archive/
+*.tsbuildinfo
+*.local
+*.log
+.env
+.env.*
+!.env.example
+supabase/.branches/
+supabase/.temp/
+supabase/.env*
+.DS_Store
+Thumbs.db

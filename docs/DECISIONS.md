@@ -1,0 +1,83 @@
+# Decisiones
+
+## 001 — WBS como base funcional de la interfaz
+
+Se mantiene la disposición de navegación, vista de trabajo y propiedades. El panel edita nombre,
+descripción, entregable y criterios sin crear otra copia del WBS. El diseño guía la disposición,
+no define módulos implementados.
+
+## 002 — Dos fuentes de datos que no se mezclan
+
+IndexedDB mantiene la demo en el origen del navegador y sus transacciones serializan escrituras
+entre pestañas. Supabase guarda los datos conectados por separado. Ambas fuentes usan el mismo
+contrato; las variables públicas vacías seleccionan demo, pero una conexión remota inválida no
+cambia de modo. El respaldo general de la demo es explícito; no equivale a la importación o
+exportación de WBS por proyecto.
+
+## 003 — Identidad estable y archivo derivado
+
+Los UUID identifican nodos; los códigos son una vista de sus posiciones. Se puede reasignar un
+padre sin cambiar de proyecto ni de identidad. Archivar la raíz de la rama oculta
+todos sus descendientes sin alterar sus filas, enlaces, posiciones ni archivados individuales.
+
+## 004 — Transacciones en PostgreSQL y comprobación local repetible
+
+Las escrituras conectadas usan RPC con permisos por rol, restricciones SQL, auditoría y
+versionado. Los tests de PGlite ejecutan el SQL real sin cuentas, red ni Docker. Esto verifica
+comportamiento PostgreSQL/RLS, pero no reemplaza una prueba de Auth y PostgREST desplegados.
+
+## 005 — Dependencias limitadas por la etapa
+
+Los formularios usan controles nativos con validación Zod. El arrastre usa solo el núcleo de
+dnd-kit y cuenta con una alternativa de teclado. PGlite se usa únicamente para pruebas.
+
+## 006 — Semántica de lotes
+
+- La selección puede incluir filas ocultas por expansión o búsqueda. El panel indica cuántas
+  quedaron fuera de la vista; **Ctrl + A** solo incluye las visibles. Para un lote se reduce la
+  selección a las ramas superiores y se respeta el orden del árbol.
+- Mover solo modifica el padre de las raíces elegidas y las posiciones de los grupos de hermanos
+  afectados. Las posiciones también cuentan a hermanos archivados. Duplicar añade «(copia)» a
+  cada nombre; conserva propiedades, orden interno y marcas de archivado, con nueva autoría,
+  versión y UUID. También replica las referencias existentes, no su historial.
+- Solo se inicia movimiento o duplicación desde Activos. Restaurar una selección no quita un
+  archivado independiente si también se eligió su antecesor. Si falta el antecesor que mantiene
+  archivada una fila seleccionada, se rechaza el lote en vez de aplicarlo parcialmente.
+
+## 007 — Proyecciones visuales
+
+- Se incorpora `@xyflow/react` 12, compatible con React 19, por su navegación, minimapa,
+  controles y selección por área. No se incorpora Dagre: el WBS es un árbol ordenado de
+  profundidad acotada y basta con distribuir sus subárboles. En Archivados, la raíz virtual
+  representa también las ramas cuyo padre real está activo y no aparece en el diagrama.
+- La tabla nativa cubre las columnas, el orden y los filtros sin añadir TanStack Table. El
+  orden por código sigue el recorrido jerárquico numérico. «Rama» incluye el elemento elegido y
+  sus descendientes; el padre y la cantidad de hijos directos se calculan sobre el WBS completo
+  del proyecto, independientemente de los filtros.
+- La edición de nombre reutiliza el borrador, la validación y la versión esperada del panel.
+  Cerrar la celda o cambiar de vista no guarda ni descarta. Los filtros y el orden son temporales;
+  las preferencias de presentación viven en el navegador, fuera de IndexedDB y PostgreSQL.
+
+## 008 — Intercambio y recuperación separada
+
+- El intercambio (`fpm-wbs`) puede ser parcial; la copia (`fpm-project-backup`) incluye todos
+  los elementos, archivados y referencias de un proyecto. La copia histórica de demostración
+  sigue disponible y se recupera un proyecto por vez. No se trasladan cuentas ni auditoría.
+- La recuperación no sobrescribe. Usa un proyecto con UUID nuevo y, por defecto, nuevos UUID
+  de elementos y referencias. Solo una copia completa permite conservar estos últimos si están
+  libres. Las posiciones entrantes se compactan preservando el orden sin renumerar lo existente.
+- La auditoría PostgreSQL está protegida por RLS y permisos: registra la escritura cuando la
+  transacción se completa. IndexedDB no sustituye esa protección. No se restaura una versión
+  arbitraria del historial. Los enlaces siguen ligados por UUID y se conservan los tipos previos.
+
+## 009 — Propósito general y compatibilidad
+
+- Los cuatro niveles no imponen una clasificación. Las ramas con nombres libres hacen de
+  categorías de trabajo; no se añade un catálogo de sectores ni plantillas a proyectos vacíos.
+- Las referencias admiten categorías escritas por el usuario en el campo de tipo existente.
+  Las claves anteriores se conservan en datos y copias; la categoría sectorial heredada no se
+  ofrece en nuevas referencias. No se introduce una tabla adicional de categorías.
+- El cambio de identidad no migra IndexedDB ni los ajustes locales. Los formatos JSON conservan
+  sus identificadores y la migración SQL adicional amplía una restricción sin reescribir filas.
+  La V0.1.1 inicia un versionado independiente y no introduce estados de ejecución ni módulos de
+  planificación.

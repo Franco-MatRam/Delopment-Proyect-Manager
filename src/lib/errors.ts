@@ -1,0 +1,63 @@
+const messages = {
+  conflict:
+    'Este elemento cambió en otra sesión. Carga la versión actual antes de volver a guardar.',
+  project_conflict: 'El proyecto cambió en otra sesión. Carga sus datos actuales para editarlo.',
+  reference_conflict:
+    'La referencia cambió en otra sesión. Cierra el diálogo y revisa la versión actual.',
+  import_collision:
+    'El destino o algún identificador ya existe. Importa con identificadores nuevos; no se reemplazó ningún dato.',
+  import_limit:
+    'La estructura supera los límites compatibles. Divide el WBS y exporta o importa por ramas.',
+  export_invalid:
+    'No se generó el JSON: hay datos incompatibles. Revisa los campos y enlaces de la estructura antes de exportar.',
+  invalid_parent: 'El elemento superior no existe en este proyecto.',
+  invalid_cycle: 'No puedes mover una rama tomando como destino ella misma o un descendiente.',
+  parent_archived: 'Restaura primero el elemento superior archivado.',
+  invalid_depth: 'La estructura admite un máximo de cuatro niveles.',
+  item_archived: 'Este elemento está archivado. Restáuralo antes de editarlo.',
+  delete_active: 'Solo puedes eliminar permanentemente elementos archivados.',
+  delete_dependency: 'No se eliminó la rama porque otros registros aún dependen de ella.',
+  delete_conflict: 'La rama cambió en otra sesión. Cierra la confirmación y vuelve a revisarla.',
+  invalid_input: 'Revisa los datos introducidos y vuelve a intentarlo.',
+  forbidden: 'No tienes permiso para realizar esta operación en el proyecto.',
+  database: 'No pudimos completar la operación en Supabase. Vuelve a intentarlo.',
+  storage:
+    'No pudimos acceder a los datos de este navegador. Comprueba que el almacenamiento esté habilitado.',
+} as const
+
+export type ErrorCode = keyof typeof messages
+
+export class WorkspaceError extends Error {
+  constructor(readonly code: ErrorCode) {
+    super(messages[code])
+    this.name = 'WorkspaceError'
+  }
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof WorkspaceError ? error.message : messages.database
+}
+
+export function isConflict(error: unknown) {
+  return (
+    error instanceof WorkspaceError &&
+    (error.code === 'conflict' ||
+      error.code === 'project_conflict' ||
+      error.code === 'reference_conflict' ||
+      error.code === 'delete_conflict')
+  )
+}
+
+export function fromDatabaseError(error: { code: string; message: string }) {
+  if (
+    (error.code === 'PT409' || error.code === 'PT422') &&
+    Object.hasOwn(messages, error.message)
+  ) {
+    return new WorkspaceError(error.message as ErrorCode)
+  }
+  if (error.code === '42501' || error.code === 'PGRST301') return new WorkspaceError('forbidden')
+  if (['23514', '22P02', '23502', '22003', '22007', '22008', '22023'].includes(error.code)) {
+    return new WorkspaceError('invalid_input')
+  }
+  return new WorkspaceError('database')
+}

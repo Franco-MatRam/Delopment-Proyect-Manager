@@ -1,0 +1,513 @@
+.wbs-pane-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wbs-view-select {
+  min-height: 29px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--toolbar);
+  color: var(--text-soft);
+  font-size: 0.79rem;
+}
+
+.diagram-canvas {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--canvas);
+}
+
+.diagram-canvas .react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-edge-stroke: color-mix(in srgb, var(--line-strong) 76%, var(--text-dim));
+  --xy-edge-stroke-width: 1.5;
+  --xy-selection-background-color: rgb(69 111 174 / 20%);
+  --xy-selection-border: 1px dashed var(--focus);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--field);
+  --xy-controls-button-color: var(--text-soft);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--line);
+}
+
+/* Flow's persistent marquee is a drag target. Only the shared node selection is actionable here. */
+.diagram-canvas .react-flow__nodesselection {
+  display: none;
+}
+
+.diagram-canvas .react-flow__controls,
+.diagram-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 15px rgb(0 0 0 / 23%);
+}
+
+.diagram-canvas .react-flow__controls-button {
+  box-sizing: border-box;
+  width: 32px;
+  height: 30px;
+}
+
+.diagram-canvas .react-flow__controls-button:focus-visible {
+  outline-offset: -3px;
+}
+
+.diagram-canvas .react-flow__attribution {
+  color: var(--text-dim);
+  background: var(--toolbar);
+}
+
+.diagram-node {
+  display: grid;
+  grid-template-rows: 22px 1fr;
+  width: 100%;
+  height: 100%;
+  padding: 5px 6px 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-inline-start: 3px solid var(--level-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-soft);
+}
+
+.diagram-node.diagram-root {
+  --level-color: var(--accent);
+  background: var(--section);
+  color: var(--accent);
+}
+
+.react-flow__node.selectable:hover .diagram-node {
+  background: var(--field);
+}
+
+.diagram-node[data-selected],
+.react-flow__node.selectable:hover .diagram-node[data-selected] {
+  border-color: var(--focus);
+  background: var(--selected);
+  color: var(--text);
+}
+
+.diagram-node[data-match] .diagram-node-name {
+  color: var(--accent);
+}
+
+.diagram-canvas .react-flow__node:focus-visible .diagram-node {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.diagram-node .react-flow__handle {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--canvas);
+  background: var(--level-color);
+}
+
+.diagram-node-meta,
+.diagram-node-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.diagram-node-meta .tree-code {
+  font-size: 0.7rem;
+  color: var(--level-color);
+}
+
+.diagram-level,
+.diagram-node-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagram-level {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+.diagram-node-name {
+  flex: 1;
+  font-size: 0.87rem;
+  font-weight: 620;
+}
+
+.diagram-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-height: 20px;
+  padding-inline: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--toolbar);
+  color: var(--text-muted);
+  font-size: 0.69rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+button.diagram-branch:hover {
+  border-color: var(--selected-line);
+  color: var(--text);
+}
+
+.diagram-branch[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.diagram-node .diagram-node-menu {
+  width: 25px;
+  height: 24px;
+}
+
+.diagram-search-nav,
+.diagram-empty {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--toolbar);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.diagram-empty {
+  padding: 6px 10px;
+}
+
+.diagram-search-nav .icon-button {
+  width: 26px;
+  height: 26px;
+}
+
+.diagram-search-index {
+  min-height: 26px;
+  padding-inline: 6px;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.diagram-search-index:hover {
+  color: var(--accent);
+}
+
+.table-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.table-branch-filter {
+  max-width: min(180px, 100%);
+}
+
+.table-options {
+  position: relative;
+}
+
+.table-options > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+}
+
+.table-options > summary::-webkit-details-marker {
+  display: none;
+}
+
+.table-options[open] > summary,
+.table-options > summary:hover {
+  background: var(--field);
+  border-color: var(--line-strong);
+}
+
+.table-options-list {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 4px) auto auto 0;
+  min-width: max-content;
+  max-height: 240px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.table-options-right .table-options-list {
+  inset-inline: auto 0;
+}
+
+.table-options-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.table-options-list label:hover {
+  background: var(--selected);
+}
+
+.table-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-count {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -2px;
+}
+
+.wbs-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+}
+
+.wbs-table th {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  height: 33px;
+  border-block-end: 1px solid var(--line-strong);
+  border-inline-end: 1px solid var(--line);
+  background: var(--section);
+}
+
+.wbs-table td {
+  height: 32px;
+  overflow: hidden;
+  padding-inline: 8px;
+  border-block-end: 1px solid var(--line);
+  border-inline-end: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wbs-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--canvas) 62%, var(--surface));
+}
+
+.wbs-table tbody tr:not(.table-empty):hover {
+  background: var(--toolbar);
+  cursor: pointer;
+}
+
+.wbs-table tbody tr[data-selected],
+.wbs-table tbody tr[data-selected]:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.wbs-table td.table-select-cell,
+.wbs-table th.table-select-cell {
+  padding-inline: 0;
+  text-align: center;
+}
+
+.wbs-table input[type='checkbox'],
+.table-options-list input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  accent-color: var(--primary);
+}
+
+.table-sort {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow: hidden;
+  padding-inline: 8px 11px;
+  text-align: start;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.table-sort:focus-visible {
+  outline-offset: -2px;
+}
+
+.table-sort span,
+.table-cell-level > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-sort svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.wbs-table th[aria-sort] svg,
+.table-sort:hover svg {
+  color: var(--accent);
+}
+
+.table-resize {
+  position: absolute;
+  inset: 0 -1px 0 auto;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.table-resize:hover,
+.table-resize:active,
+.table-resize:focus-visible {
+  background: var(--selected-line);
+  outline-offset: -2px;
+}
+
+.table-cell-level,
+.table-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.table-row-name,
+.table-text-cell {
+  flex: 1;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  outline-offset: -2px;
+}
+
+.table-row-name {
+  min-height: 28px;
+  font-weight: 560;
+}
+
+.table-text-cell {
+  width: 100%;
+  min-height: 28px;
+  color: var(--text-muted);
+}
+
+.table-text-cell:hover {
+  color: var(--accent);
+}
+
+.table-name-cell .table-row-action,
+.table-name-editor .icon-button {
+  width: 23px;
+  height: 24px;
+}
+
+.table-name-cell .table-row-action {
+  opacity: 0;
+}
+
+.wbs-table tr:hover .table-row-action,
+.wbs-table tr:focus-within .table-row-action,
+.wbs-table tr[data-selected] .table-row-action {
+  opacity: 1;
+}
+
+.table-name-editor {
+  padding-block: 3px;
+  white-space: normal;
+}
+
+.table-name-editor > div {
+  display: flex;
+  align-items: center;
+}
+
+.table-name-editor input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding-inline: 4px;
+  border: 1px solid var(--focus);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  outline-offset: -2px;
+}
+
+.table-edit-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.wbs-table .table-empty td {
+  height: 48px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1100px) {
+  .table-tools .table-options {
+    position: static;
+  }
+
+  .table-tools .table-options-list {
+    inset: calc(100% + 2px) auto auto 8px;
+  }
+}
+
+@media (max-width: 630px) {
+  .table-tools {
+    padding-inline: 6px;
+  }
+
+  .tree-controls {
+    flex-wrap: wrap;
+  }
+}
+
+@media (hover: none) {
+  .table-name-cell .table-row-action {
+    opacity: 1;
+  }
+}

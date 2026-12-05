@@ -1,0 +1,82 @@
+# Arquitectura
+
+Project Manager es una SPA de React/TypeScript en un monolito modular. No requiere un backend
+propio: Vite sirve el frontend; el modo conectado usa la autenticación, el SQL transaccional y la
+API PostgREST de Supabase. Esta entrega no configura el servicio remoto.
+
+| Área                                          | Responsabilidad                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/app`                                     | Arranque y configuración de ejecución, control de sesión, caché de TanStack Query y layout. |
+| `src/features/projects`                       | Modelo de proyectos y roles.                                                                |
+| `src/features/wbs`                            | Modelo, tres vistas, edición, referencias, historial e intercambio.                         |
+| `src/features/auth` / `src/features/settings` | Inicio de sesión, proyectos y recuperación de copias.                                       |
+| `src/lib`                                     | Contrato del repositorio, validación de configuración y adaptadores de datos.               |
+| `supabase`                                    | Migraciones, políticas de acceso y reglas transaccionales.                                  |
+
+## Un modelo, dos modos
+
+`WorkspaceRepository` define las operaciones que consume la aplicación. El repositorio demo usa
+una base IndexedDB exclusiva y una transacción de lectura/escritura por mutación. No guarda
+sesiones ni se mezcla con datos conectados. En modo conectado el adaptador invoca RPC tipados y
+valida sus resultados con Zod. Los componentes de WBS no dependen de la tecnología de almacenamiento.
+
+TanStack Query gestiona el conjunto de proyectos del usuario y una caché WBS por UUID de proyecto.
+Vuelve a leer tras una escritura o al recuperar el foco/conexión y no reejecuta mutaciones
+automáticamente. La caché se reemplaza al cambiar de usuario. El espacio WBS deriva códigos,
+niveles y archivado efectivo una sola vez para las tres vistas y el panel de propiedades.
+Las operaciones avanzadas usan un único comando tipado por lote. Los adaptadores resuelven el
+conjunto de ramas contra el estado persistido, validan versiones y aplican todo en una transacción.
+La caché integra la respuesta de una vez y vuelve a consultar. Las listas de referencias,
+historial y recibos se añadieron al registro de IndexedDB de forma compatible. Esta versión
+conserva el nombre, clave y versión del almacén. Los registros anteriores sin esas listas
+reciben listas vacías sin reinicializar la base; solo una base nueva recibe el ejemplo nuevo.
+
+La ruta y el selector comparten el identificador de proyecto. Si un UUID solicitado no está
+disponible, no se cambia a otro proyecto sin intervención. Los borradores no modifican la caché
+antes de guardar; se conservan ante fallos y se protegen al abandonar la vista. Los conflictos
+requieren cargar la versión actual explícitamente.
+
+## Actividad y portabilidad
+
+Referencias e historial tienen claves de caché propias por proyecto. El historial se consulta
+por cursor de fecha y UUID, sin leer snapshots de proyectos ajenos. Las referencias verifican
+la marca de modificación esperada al editar o eliminar. IndexedDB escribe los eventos junto
+con la mutación; en PostgreSQL el servidor los genera con triggers y los correlaciona por
+transacción. Los clientes no envían ni restauran eventos.
+
+Las exportaciones usan una lectura coherente de proyecto, elementos y referencias. Se proyectan
+campos portables de forma explícita antes de descargar el archivo, fuera de la caché de edición.
+El asistente JSON valida el formato y la jerarquía, muestra la vista previa y prepara identificadores
+estables para la confirmación. Ambos adaptadores vuelven a validar y aplican padres, posiciones,
+referencias e historial en una transacción. Tras el guardado se invalida la consulta común de
+las tres vistas. Consulta [intercambio y recuperación](WBS_IMPORT_EXPORT.md).
+
+No hay un catálogo sectorial de ramas. Los niveles del WBS indican profundidad y las categorías de
+referencia se guardan en el campo de tipo existente. El prefijo `custom:` distingue las etiquetas
+escritas por el usuario de las claves predefinidas. Zod valida el contrato local y de intercambio;
+PostgreSQL aplica la misma restricción al guardar. Los identificadores de JSON y los tipos
+heredados se conservan para leer documentos anteriores.
+
+## Interfaz y evolución
+
+El diseño usa tokens CSS oscuros, Tailwind y componentes reutilizables. La navegación y el panel
+de propiedades se pueden ocultar; el ancho se adapta automáticamente. En pantallas angostas el
+panel se superpone a la vista activa y empieza cerrado.
+
+dnd-kit gestiona el gesto del puntero y el desplazamiento del árbol. `WbsWorkspace` mantiene
+la selección por UUID, la búsqueda, el filtro de archivado, la expansión, los diálogos y el
+borrador al cambiar de vista. El menú contextual, el panel y la celda de nombre usan las mismas
+mutaciones y versión esperada. Las coincidencias se calculan una vez: árbol y diagrama incluyen
+los ancestros sin sobrescribir la expansión; la tabla muestra solo las coincidencias.
+
+El diagrama carga React Flow bajo demanda. Cada subárbol visible ocupa una franja propia en
+orden WBS y sus conexiones no comparten tramos con ramas vecinas. El estilo recto usa tramos
+ortogonales con un tronco por padre; el estilo curvo preserva los enlaces Bézier. No se guardan coordenadas.
+La raíz del proyecto
+existe solo en pantalla. Las aristas se derivan de la proyección visible y no son editables.
+La tabla usa HTML nativo con encabezado fijo, y ordena y filtra una proyección plana sin
+escribir en la consulta. Sus anchos, columnas, vista y orientación se validan y conservan en
+`localStorage` por proyecto y modo.
+
+Las futuras tareas se referenciarán por UUID de WBS, sin acoplar la jerarquía a datos de
+ejecución. No hay trabajo sin conexión sincronizado, canales realtime ni capa de escritorio.
