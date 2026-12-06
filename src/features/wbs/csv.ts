@@ -1,3 +1,4 @@
+import { encodeCsv } from '../../lib/csv'
 import { indexTable } from './table-view'
 import type { TreeRow } from './tree'
 
@@ -16,13 +17,6 @@ const headers = [
   'Fecha de creación',
   'Fecha de modificación',
 ]
-
-function csvCell(value: string | number) {
-  const text = String(value)
-  // Treat spreadsheet formula starters as text, also after whitespace/control characters.
-  const safe = /^[\t\r\n]|^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(text) ? "'" + text : text
-  return '"' + safe.replaceAll('"', '""') + '"'
-}
 
 export function makeWbsCsv(tree: TreeRow[], rows: TreeRow[]) {
   const { byId, childCounts } = indexTable(tree)
@@ -51,7 +45,5 @@ export function makeWbsCsv(tree: TreeRow[], rows: TreeRow[]) {
       item.updated_at,
     ]
   })
-  return (
-    '\uFEFF' + [headers, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n'
-  )
+  return encodeCsv(headers, lines)
 }

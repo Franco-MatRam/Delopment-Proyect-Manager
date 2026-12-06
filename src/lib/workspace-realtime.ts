@@ -1,4 +1,4 @@
-export type WorkspaceSignal = 'projects' | 'wbs' | 'roadmap' | 'resync'
+export type WorkspaceSignal = 'projects' | 'wbs' | 'roadmap' | 'backlog' | 'resync'
 
 export type SubscribeWorkspace = (
   target: { projectId: string } | { userId: string },

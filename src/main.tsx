@@ -22,6 +22,13 @@ const router = createRouter([
           return { Component: RoadmapPage }
         },
       },
+      {
+        path: 'backlog',
+        lazy: async () => {
+          const { BacklogPage } = await import('./features/backlog/BacklogPage')
+          return { Component: BacklogPage }
+        },
+      },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/wbs" replace /> },
     ],

@@ -6,6 +6,7 @@ import { assertActiveParent, buildTree } from '../../features/wbs/tree'
 import { WorkspaceError } from '../errors'
 import type { WorkspaceRepository } from '../repository'
 import { listDemoActivity, recordActivity, recordItem, recordProject } from './activity'
+import { importDemoBacklog, projectBacklog } from './backlog'
 import { importDemoRoadmap, projectRoadmap } from './roadmap'
 import { demoActorId } from './seed'
 import type { DemoWorkspace } from './seed'
@@ -150,6 +151,7 @@ export const demoConsolidation: Pick<
       return {
         ...demoWbsSnapshot(workspace, getProject(workspace, projectId)),
         roadmap: projectRoadmap(workspace, projectId),
+        backlog: projectBacklog(workspace, projectId),
       }
     }),
 
@@ -209,6 +211,7 @@ export const demoConsolidation: Pick<
       workspace.items.push(...items)
       workspace.references.push(...references)
       if (request.roadmap) importDemoRoadmap(workspace, projectId, request.roadmap)
+      if (request.backlog) importDemoBacklog(workspace, projectId, request.backlog, requestId)
       for (const item of items)
         recordItem(workspace, null, item, { id: requestId, action: 'imported' })
       for (const reference of references)

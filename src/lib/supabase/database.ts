@@ -34,9 +34,19 @@ export type Database = {
       list_wbs_references: Rpc<ItemId>
       change_wbs_reference: Rpc<ItemId & { in_reference_id: string; in_command: Json }>
       read_wbs_snapshot: Rpc<ProjectId>
-      read_project_backup: Rpc<ProjectId>
+      read_project_backup_v3: Rpc<ProjectId>
       import_wbs_structure: Rpc<ProjectId & { in_request_id: string; in_command: Json }>
       import_project_backup: Rpc<ProjectId & { in_request_id: string; in_command: Json }>
+      import_project_backup_v3: Rpc<ProjectId & { in_request_id: string; in_command: Json }>
+      read_backlog: Rpc<ProjectId>
+      change_backlog: Rpc<ProjectId & { in_command: Json }>
+      list_backlog_activity: Rpc<
+        ProjectId & {
+          in_task_id: string | null
+          in_before_at: string | null
+          in_before_id: string | null
+        }
+      >
       read_roadmap: Rpc<ProjectId>
       change_roadmap: Rpc<ProjectId & { in_command: Json }>
       list_roadmap_activity: Rpc<

@@ -1,4 +1,8 @@
+import template from '../../../docs/examples/software-project.json' with { type: 'json' }
+import { readImportSource } from '../../features/wbs/interchange'
 import type { Project, ProjectRecord } from '../../features/projects/model'
+import type { BacklogEvent } from '../../features/backlog/activity'
+import type { BacklogTask } from '../../features/backlog/model'
 import type { RoadmapEvent } from '../../features/roadmap/activity'
 import type { RoadmapSnapshot } from '../../features/roadmap/model'
 import type { ActivityEvent } from '../../features/wbs/activity'
@@ -7,14 +11,7 @@ import type { WbsItem } from '../../features/wbs/model'
 import type { WbsReference } from '../../features/wbs/references'
 
 const actorId = '86faa8c4-7cc1-483d-a043-caf3dfd316e0'
-const projectId = '8e03d8cb-0a33-45e6-abe8-7be86e217431'
-const seedDate = '2026-12-03T00:00:00.000Z'
-
-function seedId(index: number) {
-  return `70ff0000-b5d8-40b7-b7ff-${String(index).padStart(12, '0')}`
-}
-
-export const demoFocusId = seedId(5)
+export const demoFocusId = '70ff0000-b5d8-40b7-b7ff-000000000005'
 export const demoActorId = actorId
 
 export type DemoWorkspace = {
@@ -27,70 +24,46 @@ export type DemoWorkspace = {
   imports: { id: string; fingerprint: string }[]
   roadmap: RoadmapSnapshot
   roadmapActivity: RoadmapEvent[]
-}
-
-function seedItem(
-  index: number,
-  parentIndex: number | null,
-  position: number,
-  name: string,
-  notes: Partial<Pick<WbsItem, 'description' | 'deliverable' | 'acceptance_notes'>> = {},
-): WbsItem {
-  return {
-    id: seedId(index),
-    project_id: projectId,
-    parent_id: parentIndex === null ? null : seedId(parentIndex),
-    name,
-    description: '',
-    deliverable: '',
-    acceptance_notes: '',
-    position,
-    color: null,
-    created_by: actorId,
-    created_at: seedDate,
-    updated_at: seedDate,
-    archived_at: null,
-    version: 1,
-    ...notes,
-  }
+  backlog: BacklogTask[]
+  backlogActivity: BacklogEvent[]
+  backlogNumbers: Record<string, number>
 }
 
 export function createDemoSeed(): DemoWorkspace {
-  const project: ProjectRecord = {
-    id: projectId,
-    name: 'Proyecto de software',
-    description: 'Ejemplo de alcance y entregables para crear y publicar una aplicación.',
+  const { documents } = readImportSource(JSON.stringify(template), true)
+  const document = documents[0]
+  if (document?.schemaVersion !== 3) throw new Error('Plantilla de demostración no válida.')
+
+  const { project, items, references, roadmap, backlog } = document
+  const metadata = { project_id: project.id, created_by: actorId, version: 1 }
+  const date = document.exportedAt
+  const record: ProjectRecord = {
+    ...project,
     created_by: actorId,
-    created_at: seedDate,
-    updated_at: seedDate,
+    created_at: date,
+    updated_at: date,
     archived_at: null,
   }
   return {
     formatVersion: 1,
-    projects: [{ ...project, role: 'owner' }],
-    references: [],
+    projects: [{ ...record, role: 'owner' }],
+    items: items.map((item) => ({ ...item, ...metadata })),
+    references: references.map((reference) => ({ ...reference, created_by: actorId })),
+    roadmap: {
+      phases: roadmap.phases.map((phase) => ({ ...phase, ...metadata })),
+      milestones: roadmap.milestones.map((milestone) => ({ ...milestone, ...metadata })),
+    },
+    backlog: backlog.map((task) => ({
+      ...task,
+      ...metadata,
+      assignee_id: null,
+      archived_by: null,
+    })),
+    backlogNumbers: { [project.id]: Math.max(0, ...backlog.map(({ task_number }) => task_number)) },
     activity: [],
+    roadmapActivity: [],
+    backlogActivity: [],
     reservedPositions: [],
     imports: [],
-    roadmap: { phases: [], milestones: [] },
-    roadmapActivity: [],
-    items: [
-      seedItem(1, null, 0, 'Diseño de la solución'),
-      seedItem(2, 1, 0, 'Arquitectura de la aplicación'),
-      seedItem(3, 2, 0, 'Evaluación técnica'),
-      seedItem(4, 2, 1, 'Modelo de datos'),
-      seedItem(5, 4, 0, 'Esquema de la base de datos', {
-        description: 'Definición de entidades, relaciones y restricciones de integridad.',
-        deliverable: 'Diagrama de datos y especificación de las tablas.',
-        acceptance_notes:
-          'Cada tabla tiene una clave primaria y sus relaciones están documentadas.',
-      }),
-      seedItem(6, 4, 1, 'Migraciones de base de datos'),
-      seedItem(7, 1, 1, 'Prototipo de interfaz'),
-      seedItem(8, 1, 2, 'Requisitos funcionales'),
-      seedItem(9, null, 1, 'Desarrollo de software'),
-      seedItem(10, null, 2, 'Pruebas y validación'),
-      seedItem(11, null, 3, 'Salida a producción'),
-    ],
   }
 }

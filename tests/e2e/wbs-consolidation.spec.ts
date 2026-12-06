@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Download, Page } from '@playwright/test'
 import { createDemoSeed } from '../../src/lib/demo/seed'
-import { readWorkspace, seedWorkspace } from './wbs-workspace'
+import { readWorkspace, seedWorkspace, wbsOnlySeed } from './wbs-workspace'
 
-const demoFile = new URL('../../docs/examples/wbs-demo.json', import.meta.url)
+const demoFile = new URL('../fixtures/wbs-partial-v1.json', import.meta.url)
 
 function row(page: Page, name: string) {
   return page.getByRole('treeitem').filter({ has: page.getByText(name, { exact: true }) })
@@ -228,7 +228,7 @@ test('blocks invalid JSON, previews a branch import and refreshes the tree, diag
 test('exports selected branches without duplicates and recovers a project without overwriting existing IDs', async ({
   page,
 }) => {
-  const seed = createDemoSeed()
+  const seed = wbsOnlySeed()
   const linked = seed.items.find(({ name }) => name === 'Esquema de la base de datos')!
   const hidden = seed.items.find(({ name }) => name === 'Migraciones de base de datos')!
   hidden.archived_at = hidden.created_at
@@ -269,8 +269,9 @@ test('exports selected branches without duplicates and recovers a project withou
   const backup = JSON.parse(backupData.toString('utf8'))
   expect(backup).toMatchObject({
     format: 'fpm-project-backup',
-    schemaVersion: 2,
+    schemaVersion: 3,
     roadmap: { phases: [], milestones: [] },
+    backlog: [],
   })
   expect(backup.items).toHaveLength(11)
   expect(backupData.toString('utf8')).not.toMatch(/created_by|actor_id|"role"/)

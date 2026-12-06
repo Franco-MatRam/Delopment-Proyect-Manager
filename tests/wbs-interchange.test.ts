@@ -16,7 +16,7 @@ import { isWebUrl } from '../src/features/wbs/references'
 import { buildTree } from '../src/features/wbs/tree'
 import { createDemoSeed, demoActorId } from '../src/lib/demo/seed'
 
-const example = readFileSync(new URL('../docs/examples/wbs-demo.json', import.meta.url), 'utf8')
+const example = readFileSync(new URL('./fixtures/wbs-partial-v1.json', import.meta.url), 'utf8')
 const date = '2026-12-04T00:00:00Z'
 
 function readExample() {

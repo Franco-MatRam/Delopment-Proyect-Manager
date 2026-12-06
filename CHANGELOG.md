@@ -1,5 +1,22 @@
 # Historial de cambios
 
+## 0.1.3 — Project Backlog
+
+- La demostración inicial de IndexedDB se carga desde la plantilla completa, sin modificar
+  espacios de trabajo ya guardados.
+
+- Una sola plantilla pública de software reúne WBS, Roadmap y Backlog. El ejemplo de
+  intercambio parcial se conserva únicamente como dato de prueba de compatibilidad.
+
+- Tareas con UUID, identificador estable por proyecto, flujo operativo, responsable, esfuerzo,
+  vencimiento, criterios y referencias HTTP(S). Tabla con filtros, orden y acciones masivas.
+- Vínculos con WBS e hitos, navegación bidireccional y auditoría de desvinculación al eliminar
+  ramas WBS. No cambia el porcentaje del Roadmap.
+- Persistencia compatible en IndexedDB y migración Supabase con RLS, versiones esperadas,
+  transacciones y avisos privados de Realtime. La migración no se ha aplicado en remoto.
+- CSV de Backlog y copias de proyecto v3, compatibles al recuperar v1/v2. Plantilla única de software
+  ampliada con tareas de ejemplo. Validación manual y despliegue pendientes.
+
 ## 0.1.2 — Project Roadmap
 
 - Fases e hitos con fechas opcionales, objetivos, entregables, criterios, progreso manual,

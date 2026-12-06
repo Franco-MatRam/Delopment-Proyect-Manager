@@ -66,6 +66,9 @@ export async function withWorkspace<T>(
           imports: record.imports ?? [],
           roadmap: record.roadmap ?? { phases: [], milestones: [] },
           roadmapActivity: record.roadmapActivity ?? [],
+          backlog: record.backlog ?? [],
+          backlogActivity: record.backlogActivity ?? [],
+          backlogNumbers: record.backlogNumbers ?? {},
         }
         result = operation(workspace)
         if (mode === 'readwrite') store.put(workspace, workspaceKey)

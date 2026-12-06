@@ -237,6 +237,12 @@ export function ImportDialog({
                   <dt>Archivados</dt>
                   <dd>{counts.archivedCount}</dd>
                 </div>
+                {document.backlog && (
+                  <div>
+                    <dt>Tareas</dt>
+                    <dd>{document.backlog.length}</dd>
+                  </div>
+                )}
                 {roadmap && (
                   <>
                     <div>
@@ -312,7 +318,10 @@ export function ImportDialog({
                     onChange={(event) => setPreserveIds(event.currentTarget.checked)}
                   />
                   Conservar UUID de elementos y referencias si no hay colisiones
-                  {roadmap && ' (incluye fases e hitos)'}
+                  {roadmap &&
+                    (document.backlog
+                      ? ' (incluye fases, hitos y tareas)'
+                      : ' (incluye fases e hitos)')}
                 </label>
               )}
             </>

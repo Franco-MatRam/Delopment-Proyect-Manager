@@ -33,7 +33,7 @@ const groups = [
     entries: [
       { label: 'WBS', Icon: ListTree, to: '/wbs' },
       { label: 'Roadmap', Icon: Map, to: '/roadmap' },
-      { label: 'Backlog', Icon: ClipboardList },
+      { label: 'Backlog', Icon: ClipboardList, to: '/backlog' },
       { label: 'Kanban', Icon: Kanban },
       { label: 'Cronograma', Icon: ChartGantt },
     ],

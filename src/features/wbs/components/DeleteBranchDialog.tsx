@@ -36,6 +36,10 @@ export function DeleteBranchDialog({
         Se eliminará la rama completa, incluidos sus descendientes y sus referencias. No se puede
         deshacer.
       </p>
+      <p className="muted">
+        Las tareas del Backlog se conservan. Si esta rama tiene tareas vinculadas, se quitarán esos
+        vínculos y el cambio quedará en su historial.
+      </p>
       <label className="field mt-3">
         <span>
           Escribe el nombre exacto: <strong>{name}</strong>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Archive, Check, Diamond, History, Layers3, PanelRightOpen } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SectionHeading } from '../../app/layouts/SectionHeading'
 import { useWorkspace } from '../../app/workspace-context'
 import { Dialog } from '../../components/ui/Dialog'
@@ -37,11 +37,21 @@ import { initialFilters, roadmapGroups, roadmapNeighbors } from './views'
 import '../../styles/roadmap.css'
 
 type Selection = { id: string; entity: RoadmapEntity }
+const archivedFilters = { ...initialFilters, archived: true }
 
 export function RoadmapPage() {
   const { access, project, projects, unavailableProject } = useWorkspace()
+  const [params] = useSearchParams()
+  const focus = params.get('focus')
   if (project)
-    return <RoadmapWorkspace key={project.id} project={project} repository={access.repository} />
+    return (
+      <RoadmapWorkspace
+        key={project.id + ':' + (focus ?? '')}
+        focus={focus}
+        project={project}
+        repository={access.repository}
+      />
+    )
   return (
     <div className="module-page">
       <SectionHeading breadcrumbs={['Proyectos', 'Roadmap']} title="Roadmap" />
@@ -76,22 +86,26 @@ export function RoadmapPage() {
 }
 
 function RoadmapWorkspace({
+  focus,
   project,
   repository,
 }: {
+  focus: string | null
   project: Project
   repository: WorkspaceRepository
 }) {
   const { data, mutation } = useRoadmap(repository, project.id)
   const snapshot = data.data ?? emptyRoadmap
   const [view, setView] = useState<RoadmapView>('list')
-  const [filters, setFilters] = useState(initialFilters)
+  const [filterOverride, setFilters] = useState<typeof initialFilters | null>(null)
   const [navigation, setNavigation] = useState<TimelineNavigation>(() => ({
     anchor: monthIndex(todayKey()),
     scale: 'months',
   }))
-  const [panelOpen, setPanelOpen] = useState(false)
-  const [selection, setSelection] = useState<Selection | null>(null)
+  const [panelOpen, setPanelOpen] = useState(Boolean(focus))
+  const [selection, setSelection] = useState<Selection | null>(
+    focus ? { id: focus, entity: 'milestone' } : null,
+  )
   const [draft, setDraft] = useState<RoadmapDraft | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<RoadmapRecord | null>(null)
   const [history, setHistory] = useState<'project' | RoadmapRecord | null>(null)
@@ -110,6 +124,7 @@ function RoadmapWorkspace({
       : undefined
   const archived = record ? effectiveArchive(record, phase) : false
   const phaseArchived = Boolean(phase?.archived_at)
+  const filters = filterOverride ?? (focus && archived ? archivedFilters : initialFilters)
   const conflict =
     isConflict(mutation.error) ||
     Boolean(draft?.expectedVersion && draft.expectedVersion !== record?.version)
@@ -198,7 +213,7 @@ function RoadmapWorkspace({
         archived: value,
       })
     )
-      setFilters((current) => ({ ...current, archived: value }))
+      setFilters({ ...filters, archived: value })
   }
 
   async function reload() {

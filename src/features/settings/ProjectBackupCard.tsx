@@ -48,8 +48,8 @@ export function ProjectBackupCard({
         </div>
       </header>
       <p className="muted">
-        La copia incluye el WBS y el Roadmap completos, con sus vínculos, referencias y elementos
-        archivados. No incluye cuentas, permisos ni historial. Se recupera en un proyecto separado.
+        La copia incluye WBS, Roadmap y Backlog, con sus vínculos, referencias y archivados. No
+        incluye cuentas, responsables, permisos ni historial. Se recupera en un proyecto separado.
       </p>
       <div className="settings-actions">
         <button

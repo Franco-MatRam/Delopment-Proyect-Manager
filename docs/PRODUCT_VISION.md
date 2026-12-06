@@ -22,6 +22,7 @@ añade el Roadmap para organizar objetivos, hitos y entregables por fases, sin e
 El WBS sigue siendo el alcance; el Roadmap planifica cuándo conviene alcanzar sus hitos.
 Los vínculos son opcionales y por UUID. El modo local y Supabase no mezclan sus datos.
 
-Si más adelante se incorpora la ejecución, las tareas podrán referenciar entregables del WBS
-por UUID. Sus fechas, responsables, estados de ejecución y progreso no pertenecen al modelo del
-WBS de esta versión. El [roadmap](ROADMAP.md) distingue lo actual de las ideas futuras.
+La V0.1.3 añade Backlog: las tareas tienen identidad operativa, responsable y estado propios y
+pueden referenciar elementos WBS e hitos del Roadmap por UUID. Completar tareas no cambia el
+avance de los hitos. Las futuras vistas de ejecución usarán esas mismas tareas, no una copia.
+El [roadmap](ROADMAP.md) distingue lo actual de las ideas futuras.

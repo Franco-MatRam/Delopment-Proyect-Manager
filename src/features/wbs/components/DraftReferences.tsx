@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUpRight, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { IconButton } from '../../../components/ui/IconButton'
-import { ReferenceDialog } from '../../wbs/components/ReferenceDialog'
-import { getReferenceTypeLabel, isWebUrl } from '../../wbs/references'
-import type { ReferenceFields } from '../../wbs/references'
-import { MAX_MILESTONE_REFERENCES } from '../model'
+import { ReferenceDialog } from './ReferenceDialog'
+import { getReferenceTypeLabel, isWebUrl } from '../references'
+import type { ReferenceFields } from '../references'
 
-export function MilestoneReferences({
+export function DraftReferences({
   references,
   editable,
+  limit,
   onChange,
 }: {
   references: ReferenceFields[]
   editable: boolean
+  limit: number
   onChange: (references: ReferenceFields[]) => void
 }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null)
@@ -63,7 +64,7 @@ export function MilestoneReferences({
           <button
             type="button"
             className="button button-secondary self-start"
-            disabled={references.length >= MAX_MILESTONE_REFERENCES}
+            disabled={references.length >= limit}
             onClick={() => setEditing('new')}
           >
             <Plus size={15} aria-hidden /> Añadir referencia

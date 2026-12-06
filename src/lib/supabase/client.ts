@@ -31,7 +31,8 @@ export function createConnectedWorkspace({ url, key }: SupabaseConfig) {
       await pendingRemoval.get(topic)
       if (!active) return
       channel = client.channel(topic, { config: { private: true } })
-      const events = 'projectId' in target ? (['wbs', 'roadmap'] as const) : (['projects'] as const)
+      const events =
+        'projectId' in target ? (['wbs', 'roadmap', 'backlog'] as const) : (['projects'] as const)
       for (const event of events)
         channel.on('broadcast', { event }, () => {
           if (active) onSignal(event)

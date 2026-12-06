@@ -676,7 +676,7 @@ async function sqlImport(request: ImportRequest, complete = Boolean(request.road
 
 async function testDocument() {
   const data = readImportSource(
-    await readFile(new URL('../../docs/examples/wbs-demo.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../fixtures/wbs-partial-v1.json', import.meta.url), 'utf8'),
   )
   return data.documents[0]!
 }

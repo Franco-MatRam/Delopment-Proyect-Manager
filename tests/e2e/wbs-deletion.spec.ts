@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createDemoSeed } from '../../src/lib/demo/seed'
-import { readWorkspace, seedWorkspace } from './wbs-workspace'
+import { readWorkspace, seedWorkspace, wbsOnlySeed } from './wbs-workspace'
 
 const treeItem = (page: Page, name: string) => page.getByRole('treeitem', { name, exact: true })
 const dialog = (page: Page) => page.getByRole('dialog')
@@ -17,7 +16,7 @@ async function treeAction(page: Page, name: string, action: string) {
 test('deletes an archived branch, preserves sibling codes and syncs all views after reload', async ({
   page,
 }) => {
-  const seed = createDemoSeed()
+  const seed = wbsOnlySeed()
   const [inside, outside] = [seed.items[4]!, seed.items[8]!]
   for (const item of [inside, outside]) {
     seed.references.push({

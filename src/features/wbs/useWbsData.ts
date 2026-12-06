@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { WorkspaceError, isConflict } from '../../lib/errors'
 import type { CreateItem, UpdateItem, WorkspaceRepository } from '../../lib/repository'
+import { backlogActivityKey, backlogKey } from '../backlog/queries'
 import type { DeleteBranch, WbsBatch } from './batch'
 import type { WbsItem } from './model'
 import { activityKey, referencesKey, wbsItemsKey } from './queries'
@@ -42,6 +43,10 @@ export function useWbsData(repository: WorkspaceRepository, projectId: string) {
       })
       void client.invalidateQueries({ queryKey: key })
       void client.invalidateQueries({ queryKey: activityKey(projectId) })
+      if (command.action === 'delete') {
+        void client.invalidateQueries({ queryKey: backlogKey(projectId) })
+        void client.invalidateQueries({ queryKey: backlogActivityKey(projectId) })
+      }
       if (
         command.action === 'delete' ||
         (command.action === 'batch' && command.input.kind === 'duplicate')

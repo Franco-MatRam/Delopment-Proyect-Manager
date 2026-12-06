@@ -2,13 +2,15 @@
 
 ## Elegir el archivo correcto
 
-| Formato                                  | Dónde se descarga                            | Qué conserva                                                                 | Dónde se importa                                      |
-| ---------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
-| JSON `fpm-wbs` v1                        | WBS → Exportar WBS                           | Todo el WBS o ramas, propiedades, referencias y opción de incluir archivados | WBS → Importar WBS                                    |
-| JSON `fpm-project-backup` v2             | Configuración → Descargar copia del proyecto | Metadatos, WBS y Roadmap completos, referencias, vínculos y archivados       | Configuración → Recuperar copia, o WBS → Importar WBS |
-| JSON de demostración v2                  | Configuración → Descargar copia JSON         | Copias completas de los proyectos del navegador                              | Recuperar copia; elige un proyecto por vez            |
-| Copias del proyecto y de demostración v1 | Descargadas en la V0.1.1 o anterior          | WBS y referencias compatibles; se recuperan con Roadmap vacío                | Recuperar copia                                       |
-| CSV UTF-8                                | WBS → Exportar WBS                           | Vista plana para consulta, análisis o informes                               | No se importa en Project Manager                      |
+| Formato                                  | Dónde se descarga                            | Qué conserva                                                                    | Dónde se importa                                      |
+| ---------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| JSON `fpm-wbs` v1                        | WBS → Exportar WBS                           | Todo el WBS o ramas, propiedades, referencias y opción de incluir archivados    | WBS → Importar WBS                                    |
+| JSON `fpm-project-backup` v3             | Configuración → Descargar copia del proyecto | Metadatos, WBS, Roadmap y Backlog completos, referencias, vínculos y archivados | Configuración → Recuperar copia, o WBS → Importar WBS |
+| JSON `fpm-project-backup` v2             | Descargadas en V0.1.2                        | WBS y Roadmap; se recuperan con Backlog vacío                                   | Recuperar copia                                       |
+| CSV de Backlog                           | Backlog → Exportar Backlog CSV               | Todas las tareas, activas y archivadas, en orden manual                         | No se importa en Project Manager                      |
+| JSON de demostración v2                  | Configuración → Descargar copia JSON         | Copias completas de los proyectos del navegador                                 | Recuperar copia; elige un proyecto por vez            |
+| Copias del proyecto y de demostración v1 | Descargadas en la V0.1.1 o anterior          | WBS y referencias compatibles; se recuperan con Roadmap vacío                   | Recuperar copia                                       |
+| CSV UTF-8                                | WBS → Exportar WBS                           | Vista plana para consulta, análisis o informes                                  | No se importa en Project Manager                      |
 
 Una exportación de ramas no es una copia recuperable de todo el proyecto. Ninguno de los formatos
 nuevos contiene historial, miembros, roles, perfiles, credenciales, preferencias visuales ni
@@ -17,8 +19,8 @@ tokens privados en la URL si vas a compartir el archivo.
 
 ## Esquema JSON v1
 
-Usa UTF-8 (se acepta BOM al leer JSON) y consulta el
-[ejemplo de validación de una aplicación](examples/wbs-demo.json). Los identificadores
+Usa UTF-8 (se acepta BOM al leer JSON). Para obtener un ejemplo en formato v1, recupera la
+[plantilla de software](examples/software-project.json) y exporta una rama desde WBS. Los identificadores
 `fpm-wbs` y `fpm-project-backup` no cambian con el nombre de la aplicación para admitir las
 exportaciones y copias anteriores.
 
@@ -110,7 +112,7 @@ WBS ni un estado de ejecución en los elementos. El importador solo lee los camp
    texto. En Excel, si no se separan las columnas, importa como UTF-8 delimitado por coma.
 3. Desde **WBS → Importar WBS**, elige un JSON. El límite es 8 MiB, 2000 elementos y 4000
    referencias WBS por proyecto. También se aplican a las copias. Para intercambio WBS de
-   estructuras mayores puedes usar exportaciones de ramas, que no incluyen el Roadmap.
+   estructuras mayores puedes usar exportaciones de ramas, que no incluyen Roadmap ni Backlog.
 4. Revisa el origen, la estructura, las cantidades por nivel, las referencias, los archivados y
    las advertencias. Los errores críticos bloquean la confirmación. Selecciona un proyecto nuevo,
    nuevas ramas en el actual o una rama activa que admita la profundidad entrante. Añadir exige
@@ -122,11 +124,11 @@ WBS ni un estado de ejecución en los elementos. El importador solo lee los camp
 
 ## Recuperar una copia
 
-En **Configuración → Copias del proyecto**, descarga la copia v2 del proyecto activo. Usa
+En **Configuración → Copias del proyecto**, descarga la copia v3 del proyecto activo. Usa
 **Recuperar copia** para previsualizarla y restaurarla como proyecto nuevo; puedes cambiar el nombre
 antes de confirmar. Las copias de demostración con `formatVersion: 1` (con o sin referencias)
 siguen siendo recuperables eligiendo un proyecto activo. Las nuevas usan `formatVersion: 2`
-con `projects: [{ archived, backup }]`, donde cada `backup` es una copia completa v2. Si la
+con `projects: [{ archived, backup }]`, donde cada `backup` es una copia completa v2 o v3. Si la
 copia general supera 8 MiB, descarga las copias por proyecto. No se sobrescribe el original
 ni se vuelven a asignar accesos de equipo.
 
@@ -158,3 +160,20 @@ inviolable. En modo conectado, el servidor comprueba pertenencia y permisos, val
 los datos, aplica las restricciones del árbol y registra auditoría en la transacción. Ambos
 modos producen el mismo formato portable; importar en un modo no sincroniza el otro. No hay
 copias automáticas en la nube, importación CSV ni restauración de versiones individuales.
+
+### Esquema 3: Backlog en la copia completa
+
+`fpm-project-backup` con `schemaVersion: 3` mantiene WBS y Roadmap y exige `backlog: []`,
+aunque no haya tareas. Cada tarea incluye `id`, `task_number` (visible como `BL-N`),
+`position`, `name`, `description`, `type`, `status`, `priority`, `estimated_hours`,
+`due_on`, `acceptance_notes`, `wbs_item_ids`, `milestone_id`, `references` y fechas
+`created_at`, `updated_at`, `archived_at`. Los UUID, números y posiciones de tareas no pueden
+repetirse. Los vínculos deben apuntar a elementos e hitos presentes en el mismo documento,
+incluso si están archivados. Se admiten hasta 50 referencias HTTP(S) por tarea.
+
+Se recupera exclusivamente como proyecto nuevo. Por defecto se remapean los UUID y se
+conservan los ID visibles en la copia. Si se solicitan los UUID originales, una colisión
+cancela el proyecto entero. Las tareas restauradas quedan sin responsable; no se importan
+cuentas ni historial. Un vínculo inválido, duplicado o ajeno revierte toda la transacción.
+Las copias v1 y v2 se siguen leyendo con Backlog vacío. El límite de 8 MiB es del documento
+completo. Si lo supera, el CSV de Backlog sirve para análisis, pero no para restaurar datos.

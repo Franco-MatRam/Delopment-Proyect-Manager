@@ -43,8 +43,9 @@ npx.cmd --yes supabase@3.5.0 db push --remote --dry-run
 ```
 
 Confirma que el proyecto enlazado es el correcto. Si la instancia ya tiene el Roadmap, la
-simulación debe listar únicamente **`20261205000200`** si aún no tiene Realtime. En una base
-nueva, lista las ocho:
+simulación de V0.1.3 debe listar únicamente **`20261206000100`** si ya tiene las ocho versiones
+de V0.1.2, incluida Realtime. Si falta Realtime, también listará `20261205000200`. En una base
+nueva, lista nueve:
 
 1. `20261203000100`: perfiles, proyectos, miembros, WBS, referencias, actividad y RLS.
 2. `20261203000200`: operaciones WBS y validación jerárquica.
@@ -57,6 +58,9 @@ nueva, lista las ocho:
    ni invalida los recibos de importación de la V0.1.1.
 8. [`20261205000200`](../supabase/migrations/20261205000200_workspace_realtime.sql): señales
    privadas de actualización para proyectos, WBS y Roadmap, sin modificar filas existentes.
+9. [`20261206000100`](../supabase/migrations/20261206000100_project_backlog.sql): tareas, vínculos,
+   historial y señales privadas del Backlog, además de las copias v3. No reescribe las filas
+   existentes de WBS y Roadmap.
 
 La CLI aplica solo las pendientes, en orden de fecha. Si el historial remoto no coincide con el
 esperado, o ya existen tablas con esos nombres pero no aparecen en el historial, revisa la
@@ -71,13 +75,29 @@ npx.cmd --yes supabase@3.5.0 db push --remote
 npx.cmd --yes supabase@3.5.0 migration list --remote
 ```
 
-Verifica que ambas columnas del listado coincidan y que `roadmap_entries`, `roadmap_wbs_links`
-y `roadmap_activity` tengan RLS en **Database → Policies**. No incluyas el seed. Valida la suite
-conectada y el checklist antes de publicar el frontend. Si falta la migración, las operaciones
-V2 informan del problema y no guardan una copia parcial. En un
+Verifica ambas columnas del listado y que `backlog_tasks`, `backlog_wbs_links` y `backlog_activity`
+tengan RLS en **Database → Policies**, sin permisos directos de escritura para los roles de navegador.
+No incluyas el seed. Para V0.1.3, la validación previa al despliegue se hace en una instancia
+aislada, no en producción. Si falta la migración, Backlog y las operaciones v3 informan del
+problema, sin recurrir a la demo ni producir copias parciales. En un
 entorno **local** nuevo, `npx.cmd --yes supabase@3.5.0 start` aplica las mismas migraciones con
 Docker y abre Studio; el seed no inserta nada por defecto. Si ya tienes un entorno local con
 datos, consulta [la nota sobre volúmenes](DATABASE.md#acceso-y-auditoría) antes de arrancar.
+
+### Publicar V0.1.3 después de la aprobación manual
+
+1. Completa el [checklist de V0.1.3](DEVELOPMENT_STATUS.md#v013-comprobaciones-manuales-pendientes)
+   y obtén autorización para el destino Supabase y el despliegue. Conserva una copia recuperable
+   y confirma el `project-ref`.
+2. Revisa el listado y el dry-run de arriba, sin seed. Si la instancia tiene las ocho migraciones
+   de V0.1.2, debe quedar pendiente solo `20261206000100`. Aplica entonces la migración y
+   confirma el historial, RLS y permisos del Backlog antes de actualizar el frontend.
+3. Compila el mismo código validado con `npm.cmd ci` y `npm.cmd run build`, configurando solo
+   URL y clave pública del destino autorizado. En GitHub Pages usa
+   `npm.cmd run build -- --mode github-pages` para conservar la navegación con hash.
+4. Publica el contenido de `dist/` en el alojamiento autorizado. Comprueba inicio de sesión y
+   lectura de WBS, Roadmap y Backlog. Ejecuta las pruebas que escriben únicamente contra la
+   instancia aislada de pruebas, no en producción.
 
 ## 3. Crear la primera cuenta
 
@@ -173,7 +193,7 @@ node --env-file=.env.supabase-test.local node_modules/@playwright/test/cli.js te
 
 Si las variables ya están exportadas en el shell, usa `npm.cmd run test:e2e:supabase`.
 
-La suite usa Auth y PostgREST de la instancia configurada y comprueba WBS y Roadmap. Simula
+La suite usa Auth y PostgREST de la instancia configurada y comprueba WBS, Roadmap y Backlog. Simula
 puntualmente un corte de guardado en cada módulo para verificar que no se pierde el borrador. Por separado,
 `npm.cmd test` corre pruebas unitarias, simulación de la conexión y PostgreSQL con Auth simulado;
 `npm.cmd run test:e2e` usa únicamente IndexedDB en un navegador de prueba.

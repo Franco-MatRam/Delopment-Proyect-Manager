@@ -11,6 +11,7 @@ local del despliegue autorizado.
 | `src/features/projects`                       | Modelo de proyectos y roles.                                                                |
 | `src/features/wbs`                            | Modelo, tres vistas, edición, referencias, historial e intercambio.                         |
 | `src/features/roadmap`                        | Modelo de planificación, Lista y Temporal, borrador, filtros e historial por proyecto.      |
+| `src/features/backlog`                        | Modelo operativo, tabla, acciones por lote, panel e historial de tareas.                    |
 | `src/features/auth` / `src/features/settings` | Inicio de sesión, proyectos y recuperación de copias.                                       |
 | `src/lib`                                     | Contrato del repositorio, validación de configuración y adaptadores de datos.               |
 | `supabase`                                    | Migraciones, políticas de acceso y reglas transaccionales.                                  |
@@ -83,8 +84,8 @@ La tabla usa HTML nativo con encabezado fijo, y ordena y filtra una proyección 
 escribir en la consulta. Sus anchos, columnas, vista y orientación se validan y conservan en
 `localStorage` por proyecto y modo.
 
-Las futuras tareas se referenciarán por UUID de WBS, sin acoplar la jerarquía a datos de
-ejecución. No hay trabajo sin conexión sincronizado ni capa de escritorio.
+Las tareas se vinculan por UUID a WBS y Roadmap, sin acoplar la jerarquía ni la planificación
+al estado de ejecución. No hay trabajo sin conexión sincronizado ni capa de escritorio.
 
 ## Sincronización entre equipos
 
@@ -114,3 +115,17 @@ IndexedDB añade el Roadmap y su actividad al mismo registro y conserva la clave
 datos existentes. En Supabase, una única mutación aplica el cambio, valida la versión y los
 vínculos y escribe el evento. Las copias completas usan una lectura coherente de ambos
 módulos y un RPC propio para evitar restauraciones incompletas contra un esquema antiguo.
+
+## Backlog (V0.1.3)
+
+`BacklogTask` es el registro operativo canónico para las futuras vistas de ejecución.
+`WorkspaceRepository` expone lectura del proyecto y su lista de miembros, comandos versionados e
+historial paginado. La ruta Backlog carga bajo demanda. La tabla proyecta la consulta por proyecto,
+sin guardar filtros u orden de columna. El panel mantiene un borrador con la revisión original.
+La selección masiva conserva las revisiones revisadas; un conflicto cancela el lote entero.
+
+IndexedDB añade tareas, contador e historial al mismo registro sin cambiar la versión de la base
+ni sembrar proyectos existentes. Supabase separa tareas y relaciones WBS, conserva el hito como
+FK del mismo proyecto e invalida el Backlog mediante el canal privado existente. Un corte no activa
+el modo demo. Los vínculos navegan por UUID; ni la jerarquía WBS ni la planificación reciben datos
+operativos. Las copias completas v3 comparten una lectura y una transacción con WBS y Roadmap.

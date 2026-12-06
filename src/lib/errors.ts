@@ -20,6 +20,10 @@ const messages = {
     'No se eliminó la rama porque otros registros aún dependen de ella. Si está vinculada a un hito del Roadmap, quita ese vínculo primero.',
   roadmap_phase: 'La fase seleccionada no está disponible en este proyecto.',
   phase_archived: 'Restaura primero la fase archivada.',
+  backlog_assignee:
+    'El responsable ya no pertenece a este proyecto. Selecciona un miembro vigente.',
+  backlog_link:
+    'Uno o más vínculos no existen en este proyecto. Revisa el WBS y el hito seleccionados.',
   roadmap_link:
     'Uno o más elementos WBS vinculados no existen en este proyecto. Revisa los vínculos.',
   delete_conflict: 'La rama cambió en otra sesión. Cierra la confirmación y vuelve a revisarla.',

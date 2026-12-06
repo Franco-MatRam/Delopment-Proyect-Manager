@@ -1,3 +1,5 @@
+import type { BacklogActivityPage, BacklogActivityQuery } from '../features/backlog/activity'
+import type { BacklogCommand, BacklogSnapshot, BacklogTask } from '../features/backlog/model'
 import type { Project, ProjectFields } from '../features/projects/model'
 import type { RoadmapActivityPage, RoadmapActivityQuery } from '../features/roadmap/activity'
 import type { RoadmapCommand, RoadmapSnapshot } from '../features/roadmap/model'
@@ -32,6 +34,9 @@ export interface WorkspaceRepository {
   readSnapshot(projectId: string): Promise<ProjectSnapshot>
   readProjectBackup(projectId: string): Promise<ProjectBackupSnapshot>
   importStructure(request: ImportRequest): Promise<Project>
+  readBacklog(projectId: string): Promise<BacklogSnapshot>
+  changeBacklog(command: BacklogCommand): Promise<BacklogTask[]>
+  listBacklogActivity(query: BacklogActivityQuery): Promise<BacklogActivityPage>
   readRoadmap(projectId: string): Promise<RoadmapSnapshot>
   changeRoadmap(command: RoadmapCommand): Promise<RoadmapSnapshot>
   listRoadmapActivity(query: RoadmapActivityQuery): Promise<RoadmapActivityPage>

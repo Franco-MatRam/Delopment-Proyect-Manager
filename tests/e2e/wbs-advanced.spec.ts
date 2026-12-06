@@ -41,7 +41,7 @@ test('selects visible ranges, keeps shortcuts out of inputs, searches and opens 
   page,
 }) => {
   await page.goto('/wbs')
-  await expect(page.getByText('v0.1.2', { exact: true })).toBeVisible()
+  await expect(page.getByText('v0.1.3', { exact: true })).toBeVisible()
   await expect(page.getByRole('treeitem')).toHaveCount(11)
   await page.getByRole('button', { name: 'Contraer todas las ramas' }).click()
   await row(page, 'Diseño de la solución').click()

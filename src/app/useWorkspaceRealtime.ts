@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
+import { backlogActivityKey, backlogKey } from '../features/backlog/queries'
 import { roadmapActivityKey, roadmapKey } from '../features/roadmap/queries'
 import { activityKey, referencesKey, wbsItemsKey } from '../features/wbs/queries'
 import type { SubscribeWorkspace, WorkspaceSignal } from '../lib/workspace-realtime'
@@ -23,16 +24,17 @@ function useSignalSubscription(
     let active = true
     const wbs = [wbsItemsKey(id), referencesKey(id), activityKey(id)]
     const roadmap = [roadmapKey(id), roadmapActivityKey(id)]
+    const backlog = [backlogKey(id), backlogActivityKey(id)]
+    const projectKeys = {
+      wbs,
+      roadmap,
+      backlog,
+      resync: [...wbs, ...roadmap, ...backlog],
+      projects: [projectsKey],
+    }
 
     function receive(signal: WorkspaceSignal) {
-      const keys =
-        scope === 'user'
-          ? [projectsKey]
-          : signal === 'wbs'
-            ? wbs
-            : signal === 'roadmap'
-              ? roadmap
-              : [...wbs, ...roadmap]
+      const keys = scope === 'user' ? [projectsKey] : projectKeys[signal]
       for (const key of keys) pending.add(key)
       scheduled ??= setTimeout(() => {
         const batch = pending
@@ -59,7 +61,7 @@ function useSignalSubscription(
     // Keep receiving updates when a network blocks WebSockets or Realtime is not configured.
     const fallback = setInterval(() => {
       if (subscribed || !navigator.onLine || document.visibilityState !== 'visible') return
-      const keys = scope === 'user' ? [projectsKey] : [...wbs, ...roadmap]
+      const keys = scope === 'user' ? [projectsKey] : projectKeys.resync
       for (const queryKey of keys)
         void client.invalidateQueries({ queryKey }, { cancelRefetch: false })
     }, 5000)

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { ListTree, Plus, Upload } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SectionHeading } from '../../app/layouts/SectionHeading'
 import { useWorkspace } from '../../app/workspace-context'
 import type { WorkspaceAccess } from '../../app/workspace-context'
@@ -8,6 +8,7 @@ import { InlineError, LoadingState } from '../../components/ui/Notice'
 import { LeaveWarning, useLeaveGuard } from '../../hooks/useLeaveGuard'
 import { errorMessage, isConflict, WorkspaceError } from '../../lib/errors'
 import type { WorkspaceRepository } from '../../lib/repository'
+import { RelatedTasks } from '../backlog/RelatedTasks'
 import type { Project } from '../projects/model'
 import { demoFocusId } from '../../lib/demo/seed'
 import { archiveProblem, branchRows, itemRevision, prepareCopies, selectionRoots } from './batch'
@@ -60,12 +61,15 @@ const successMessages = {
 
 export function WbsPage() {
   const { project, access, selectProject } = useWorkspace()
+  const [params] = useSearchParams()
+  const focus = params.get('focus')
   const [emptyImportOpen, setEmptyImportOpen] = useState(false)
 
   if (project && !emptyImportOpen) {
     return (
       <WbsWorkspace
-        key={`${access.mode}:${project.id}`}
+        key={`${access.mode}:${project.id}:${focus ?? ''}`}
+        focus={focus}
         project={project}
         repository={access.repository}
         mode={access.mode}
@@ -145,7 +149,9 @@ function WbsWorkspace({
   repository,
   mode,
   selectProject,
+  focus,
 }: {
+  focus: string | null
   project: Project
   repository: WorkspaceRepository
   mode: WorkspaceAccess['mode']
@@ -154,14 +160,18 @@ function WbsWorkspace({
   const { items, mutation } = useWbsData(repository, project.id)
   const importer = useStructureImport(repository)
   const tree = useMemo(() => buildTree(items.data ?? noItems), [items.data])
-  const [archived, setArchived] = useState(false)
+  const [archiveOverride, setArchived] = useState<boolean | null>(null)
+  const focused = focus ? tree.find(({ item }) => item.id === focus) : undefined
+  const archived = archiveOverride ?? focused?.archived ?? false
   const [selection, setSelection] = useState<WbsSelection | null>(null)
   const [expanded, setExpanded] = useState<Set<string> | null>(null)
   const [query, setQuery] = useState('')
   const [preferences, setPreferences] = useWbsViewPreferences(mode, project.id)
   const [tableFilters, setTableFilters] = useState(emptyTableFilters)
   const [tableSort, setTableSort] = useState<TableSort>(null)
-  const [propertiesOpen, setPropertiesOpen] = useState(() => window.innerWidth > 820)
+  const [propertiesOpen, setPropertiesOpen] = useState(
+    () => Boolean(focus) || window.innerWidth > 820,
+  )
   const [draft, setDraft] = useState<Draft | null>(null)
   const [createTarget, setCreateTarget] = useState<CreateTarget | null>(null)
   const [batchDialog, setBatchDialog] = useState<BatchDialog | null>(null)
@@ -194,7 +204,10 @@ function WbsWorkspace({
       ? [...tableIndex.branches, branchFilter]
       : tableIndex.branches
   const displayedRows = activeView === 'table' ? tableRows : rows
-  const defaultRow = view.rows.find((row) => row.item.id === demoFocusId) ?? view.rows[0]
+  const defaultRow =
+    (archiveOverride === null ? focused : undefined) ??
+    view.rows.find((row) => row.item.id === demoFocusId) ??
+    view.rows[0]
   const currentSelection = selection ?? {
     ids: new Set(defaultRow ? [defaultRow.item.id] : []),
     anchor: defaultRow?.item.id ?? null,
@@ -761,14 +774,21 @@ function WbsWorkspace({
             }
             references={
               selected && (
-                <ReferencesSection
-                  key={selected.item.id}
-                  repository={repository}
-                  projectId={project.id}
-                  itemId={selected.item.id}
-                  canEdit={canWrite && !selected.archived}
-                  itemBusy={busy}
-                />
+                <div key={selected.item.id}>
+                  <ReferencesSection
+                    repository={repository}
+                    projectId={project.id}
+                    itemId={selected.item.id}
+                    canEdit={canWrite && !selected.archived}
+                    itemBusy={busy}
+                  />
+                  <RelatedTasks
+                    repository={repository}
+                    projectId={project.id}
+                    kind="wbs"
+                    id={selected.item.id}
+                  />
+                </div>
               )
             }
             bulk={

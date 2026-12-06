@@ -122,8 +122,14 @@ test('persists Roadmap links, audit and V2 recovery through Auth and PostgREST, 
     new_data: { progress: 100 },
   })
 
-  const document = readImportSource(formatDocumentJson(makeProjectBackup(snapshot)), true)
-    .documents[0]!
+  const v2 = makeProjectBackup({
+    project: snapshot.project,
+    items: snapshot.items,
+    references: snapshot.references,
+    roadmap: snapshot.roadmap,
+  })
+  expect(v2.schemaVersion).toBe(2)
+  const document = readImportSource(formatDocumentJson(v2), true).documents[0]!
   const request = prepareImport(
     document,
     crypto.randomUUID(),
@@ -132,6 +138,7 @@ test('persists Roadmap links, audit and V2 recovery through Auth and PostgREST, 
   )
   await repository.importStructure(request)
   const copy = await repository.readProjectBackup(request.projectId)
+  expect(copy.backlog).toEqual([])
   expect(copy.roadmap.milestones[0]).toMatchObject({
     phase_id: copy.roadmap.phases[0]?.id,
     wbs_item_ids: [copy.items[0]!.id],

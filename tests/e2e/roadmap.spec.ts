@@ -1,31 +1,26 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createDemoSeed } from '../../src/lib/demo/seed'
 import { readImportSource } from '../../src/features/wbs/interchange'
-import { readWorkspace, seedWorkspace } from './wbs-workspace'
+import { readWorkspace, seedWorkspace, wbsOnlySeed } from './wbs-workspace'
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Propiedades del Roadmap' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const nameField = (page: Page) => panel(page).getByRole('textbox', { name: 'Nombre', exact: true })
 const dialog = (page: Page) => page.getByRole('dialog')
 
-test('recovers the software template with the original WBS structure and remapped Roadmap links', async ({
-  page,
-}) => {
-  const template = new URL('../../docs/examples/software-project-roadmap.json', import.meta.url)
-  const original = new URL('../../docs/examples/software-project.json', import.meta.url)
-  const originalWbs = readImportSource(await readFile(original, 'utf8')).documents[0]!
+test('recovers one software template with WBS, Roadmap and Backlog links', async ({ page }) => {
+  const template = new URL('../../docs/examples/software-project.json', import.meta.url)
   const contents = await readFile(template)
   const document = readImportSource(contents.toString('utf8'), true).documents[0]!
-  expect(document.items).toEqual(originalWbs.items)
-  expect(document.references).toEqual(originalWbs.references)
+  expect(document.schemaVersion).toBe(3)
+  expect(document.items).toHaveLength(11)
 
   await page.clock.setFixedTime(new Date(2026, 11, 5, 12))
   await page.goto('/settings')
   await button(page, 'Recuperar copia').click()
   await dialog(page).getByLabel('Archivo JSON').setInputFiles({
-    name: 'software-project-roadmap.json',
+    name: 'software-project.json',
     mimeType: 'application/json',
     buffer: contents,
   })
@@ -46,9 +41,9 @@ test('recovers the software template with the original WBS structure and remappe
   ).toBeVisible()
 
   const saved = await readWorkspace(page)
-  const copy = saved.projects.find(({ name }) => name === 'Proyecto de software con Roadmap')!
+  const copy = saved.projects.find(({ id }) => id !== document.project.id)!
   const items = saved.items.filter(({ project_id }) => project_id === copy.id)
-  expect(items).toHaveLength(originalWbs.items.length)
+  expect(items).toHaveLength(document.items.length)
   const linkedIds = new Set(
     saved.roadmap.milestones
       .filter(({ project_id }) => project_id === copy.id)
@@ -59,6 +54,19 @@ test('recovers the software template with the original WBS structure and remappe
   expect(saved.roadmap.milestones.filter(({ project_id }) => project_id === copy.id)).toHaveLength(
     6,
   )
+  const tasks = saved.backlog.filter(({ project_id }) => project_id === copy.id)
+  expect(tasks).toHaveLength(4)
+  for (const task of tasks) {
+    expect(task.wbs_item_ids.length).toBeGreaterThan(0)
+    expect(task.wbs_item_ids.every((id) => linkedIds.has(id))).toBe(true)
+    expect(
+      saved.roadmap.milestones.some(
+        ({ id, project_id }) => id === task.milestone_id && project_id === copy.id,
+      ),
+    ).toBe(true)
+  }
+  await page.getByRole('link', { name: 'Backlog', exact: true }).click()
+  await expect(button(page, 'Validar el prototipo con usuarios')).toBeVisible()
 })
 
 async function save(page: Page) {
@@ -76,6 +84,7 @@ test('edits a shared draft in both views, validates fields and distinguishes dat
   page,
 }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 5, 12))
+  await seedWorkspace(page, wbsOnlySeed())
   await page.goto('/roadmap')
   await expect(page.getByRole('heading', { name: 'Roadmap', exact: true })).toBeVisible()
   await button(page, 'Nueva fase').click()
@@ -143,7 +152,7 @@ test('edits a shared draft in both views, validates fields and distinguishes dat
 test('keeps links and references in old IndexedDB, orders records and restores archived phases and milestones', async ({
   page,
 }) => {
-  const seed = createDemoSeed()
+  const seed = wbsOnlySeed()
   await seedWorkspace(page, {
     formatVersion: 1,
     projects: seed.projects,
@@ -214,6 +223,7 @@ test('keeps links and references in old IndexedDB, orders records and restores a
 test('blocks deletion of linked WBS, then restores a complete backup in a separate project', async ({
   page,
 }) => {
+  await seedWorkspace(page, wbsOnlySeed())
   await page.goto('/roadmap')
   await create(page, 'Nueva fase', 'Inicio del proyecto')
   await button(page, 'Nuevo hito').click()
@@ -244,8 +254,9 @@ test('blocks deletion of linked WBS, then restores a complete backup in a separa
   const path = await (await download).path()
   const backup = JSON.parse(await readFile(path, 'utf8'))
   expect(backup).toMatchObject({
-    schemaVersion: 2,
+    schemaVersion: 3,
     roadmap: { milestones: [{ name: 'Prototipo inicial' }] },
+    backlog: [],
   })
   await button(page, 'Recuperar copia').click()
   const upload = dialog(page).getByLabel('Archivo JSON')
@@ -296,6 +307,7 @@ test('preserves a failed IndexedDB draft and prevents overwriting a newer change
   page,
   context,
 }) => {
+  await seedWorkspace(page, wbsOnlySeed())
   await page.goto('/roadmap')
   await button(page, 'Nuevo hito').click()
   await nameField(page).fill('Instalación')

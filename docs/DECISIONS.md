@@ -103,8 +103,28 @@ dnd-kit y cuenta con una alternativa de teclado. PGlite se usa únicamente para 
 
 ## 011 — Un ejemplo compartido entre módulos
 
-Cuando aporte valor, las plantillas de módulos nuevos continuarán el
-[mismo proyecto de software](examples/software-project.json), en lugar de inventar un escenario
-por módulo. La [plantilla del Roadmap](examples/software-project-roadmap.json) usa una copia
-completa para que sus hitos apunten al WBS de la copia. Estas plantillas se importan
-explícitamente; no cambian el carácter generalista de los módulos ni precargan proyectos nuevos.
+Cada funcionalidad nueva amplía la [misma plantilla de software](examples/software-project.json)
+cuando admite datos de ejemplo. La copia completa conserva el WBS original y enlaza hitos y
+tareas por UUID. Se recupera explícitamente como proyecto nuevo; no sobrescribe proyectos
+existentes ni precarga sus datos.
+
+## 012 — Identidad operativa, vínculos y recuperación de Backlog
+
+- Una tarea tiene UUID y un número creciente por proyecto (`BL-N`). Se asigna dentro de la
+  transacción, no se deduce de la posición ni se recicla al archivar. La copia de una tarea
+  obtiene nuevo UUID y número, nace activa y copia sus campos y vínculos, no su historial.
+  El orden manual intercambia vecinas activas con ambas versiones esperadas; no cambia las
+  posiciones de tareas archivadas. La vista vuelve al orden manual sin guardar orden de columna.
+- Un WBS o hito archivado sigue siendo un vínculo válido. Restaurar cualquiera de ellos
+  no modifica la tarea. Al eliminar una rama WBS se quitan solo los vínculos afectados: se
+  conserva cada tarea, se incrementa una vez su versión y se registra el antes y el después.
+  El evento conserva los UUID eliminados como datos históricos, no como enlaces navegables.
+  Si la revisión de la rama es inválida o un vínculo de Roadmap bloquea la eliminación,
+  también se revierten las desvinculaciones y eventos de Backlog. Completar tareas no modifica
+  estado, fechas ni avance de un hito.
+- El responsable puede ser cualquier miembro del proyecto, incluidos viewers; esas cuentas
+  siguen sin poder escribir. Retirar una membresía desasigna sus tareas y audita el cambio.
+  Las copias v3 conservan número, orden y archivo; remapean UUID de tareas y destinos de
+  vínculos. No transportan responsables, autores, archivadores, roles, credenciales ni
+  eventos previos. Al recuperar se crea una autoría nueva y se retoma la numeración tras
+  el mayor número importado. Las copias v1/v2 dejan el Backlog vacío.

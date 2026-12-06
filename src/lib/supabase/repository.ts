@@ -1,5 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import {
+  backlogActivityPageSchema,
+  backlogActivityQuerySchema,
+} from '../../features/backlog/activity'
+import {
+  backlogCommandSchema,
+  backlogSnapshotSchema,
+  taskSchema,
+} from '../../features/backlog/model'
 import { projectFieldsSchema, projectSchema } from '../../features/projects/model'
 import {
   roadmapActivityPageSchema,
@@ -176,9 +185,36 @@ export function createSupabaseRepository(client: SupabaseClient<Database>): Work
 
     readProjectBackup: (projectId) =>
       parseResponse(
-        client.rpc('read_project_backup', { in_project_id: projectId }),
-        projectBackupSnapshotSchema,
+        client.rpc('read_project_backup_v3', { in_project_id: projectId }),
+        projectBackupSnapshotSchema.required({ backlog: true }),
       ),
+
+    readBacklog: (projectId) =>
+      parseResponse(
+        client.rpc('read_backlog', { in_project_id: parseInput(projectId, z.uuid()) }),
+        backlogSnapshotSchema,
+      ),
+
+    changeBacklog: async (input) => {
+      const { projectId, ...command } = parseInput(input, backlogCommandSchema)
+      return parseResponse(
+        client.rpc('change_backlog', { in_project_id: projectId, in_command: command }),
+        z.array(taskSchema),
+      )
+    },
+
+    listBacklogActivity: async (input) => {
+      const { projectId, taskId, before } = parseInput(input, backlogActivityQuerySchema)
+      return parseResponse(
+        client.rpc('list_backlog_activity', {
+          in_project_id: projectId,
+          in_task_id: taskId ?? null,
+          in_before_at: before?.created_at ?? null,
+          in_before_id: before?.id ?? null,
+        }),
+        backlogActivityPageSchema,
+      )
+    },
 
     readRoadmap: (projectId) =>
       parseResponse(
@@ -210,7 +246,11 @@ export function createSupabaseRepository(client: SupabaseClient<Database>): Work
 
     importStructure: async (input) => {
       const { requestId, projectId, ...command } = validateImportRequest(input)
-      const rpc = command.roadmap ? 'import_project_backup' : 'import_wbs_structure'
+      const rpc = command.backlog
+        ? 'import_project_backup_v3'
+        : command.roadmap
+          ? 'import_project_backup'
+          : 'import_wbs_structure'
       return parseResponse(
         client.rpc(rpc, {
           in_project_id: projectId,

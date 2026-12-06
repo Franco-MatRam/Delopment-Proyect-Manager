@@ -60,6 +60,24 @@ test('opens the demo, exposes the active view, and collapses both panels', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     page.viewportSize()?.width,
   )
+  await page.getByRole('link', { name: 'Roadmap', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Alcance y prototipo aprobados' })).toBeVisible()
+  await page.getByRole('link', { name: 'Backlog', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Validar el prototipo con usuarios' }),
+  ).toBeVisible()
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Storage.clearDataForOrigin', {
+    origin: new URL(page.url()).origin,
+    storageTypes: 'indexeddb',
+  })
+  await cdp.detach()
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'Validar el prototipo con usuarios' }),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'Roadmap', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Alcance y prototipo aprobados' })).toBeVisible()
   expect(consoleErrors).toEqual([])
 })
 

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { createDemoSeed } from '../../src/lib/demo/seed'
 import type { DemoWorkspace } from '../../src/lib/demo/seed'
 
 type WorkspaceSeed = Pick<DemoWorkspace, 'formatVersion' | 'projects' | 'items'> &
@@ -29,4 +30,9 @@ export async function readWorkspace(page: Page): Promise<DemoWorkspace> {
         }
       }),
   )
+}
+
+export function wbsOnlySeed() {
+  const seed = createDemoSeed()
+  return { ...seed, roadmap: { phases: [], milestones: [] }, backlog: [], backlogNumbers: {} }
 }

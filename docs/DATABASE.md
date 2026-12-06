@@ -149,3 +149,26 @@ El `project_id` de la CLI de Supabase usa el identificador local `general-projec
 para instalaciones nuevas. Si ya tienes un entorno Docker creado con el identificador anterior,
 conserva su configuración local para volver a acceder a sus volúmenes. Esto no cambia el
 identificador de los proyectos en las tablas ni vincula una instancia remota.
+
+## Backlog (V0.1.3)
+
+La migración [20261206000100](../supabase/migrations/20261206000100_project_backlog.sql) añade
+`backlog_tasks`, `backlog_wbs_links`, `backlog_activity` y un contador privado por proyecto.
+Las tres tablas públicas tienen RLS y únicamente lectura autenticada por membresía. Las FK
+compuestas restringen los vínculos WBS, el hito (no admite fases) y el responsable al mismo
+proyecto. El roster de `read_backlog` se limita a miembros del proyecto consultado: usa nombre
+visible o, para identificar un responsable sin nombre, correo de cuenta. No abre la API de Auth
+ni modifica las políticas de perfiles o membresías.
+
+- `change_backlog` exige owner/editor y bloquea el proyecto. Valida las versiones de todos los
+  extremos de un lote, asigna numeración creciente y guarda los eventos junto con la mutación.
+  El mismo UUID de alta o duplicación se puede reintentar sin insertar otra tarea. No hay RPC
+  para eliminar tareas permanentemente.
+- `list_backlog_activity` pagina por fecha y UUID; sus eventos notifican `backlog` por el canal
+  privado del proyecto, sin transportar datos. Los cambios de membresía también invalidan el
+  roster. Los historiales no se escriben desde el cliente.
+- `delete_wbs_branch` mantiene su firma y validación. La envoltura desvincula y registra las
+  tareas afectadas en la misma transacción; un error del contrato anterior revierte todo.
+- `read_project_backup_v3` obtiene una única instantánea. `import_project_backup_v3` restaura en
+  proyecto nuevo y reutiliza el recibo de importación, cuya huella cubre el Backlog. Las rutas
+  antiguas siguen aceptando sus formatos y rechazan un payload con Backlog en lugar de ignorarlo.

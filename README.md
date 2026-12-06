@@ -1,10 +1,10 @@
 # Development Proyect Manager
 
-**V0.1.2 — Project Roadmap** · Integración verificada en Supabase alojado; checklist manual pendiente.
+**V0.1.3 — Project Backlog** · Pendiente de validación manual y despliegue.
 
 Gestor privado de proyectos de propósito general. Organiza el alcance, los entregables y los
 criterios de aceptación en una estructura de desglose del trabajo (WBS) y los hitos de alto nivel
-en el Roadmap. Sirve para proyectos
+en el Roadmap; administra las tareas operativas en el Backlog. Sirve para proyectos
 de distintos sectores: cada uno empieza vacío, con ramas de nombre libre y sin una plantilla
 obligatoria. La demostración «Proyecto de software» muestra entregables de diseño, desarrollo,
 pruebas y puesta en producción de una aplicación.
@@ -21,19 +21,17 @@ npm.cmd run dev
 Abre **http://127.0.0.1:5173** (o la dirección que indique Vite). El modo local conserva los
 datos en IndexedDB por origen, navegador y perfil. Usa la misma dirección y puerto para volver
 a tus datos. No se sincronizan entre dispositivos. La nueva demostración solo se carga en una
-base vacía que se crea por primera vez; los proyectos guardados no se reemplazan ni se renombran.
+base IndexedDB nueva y usa la misma plantilla de software con WBS, Roadmap y Backlog. Los
+proyectos guardados no se reemplazan, completan ni renombran automáticamente.
 
 ## Qué puedes hacer
 
 - **Proyectos.** Crea un proyecto en **Configuración → Nuevo proyecto**, edita su nombre y
   descripción o cambia de proyecto en el selector lateral.
-- **Plantilla de software.** Para usar el WBS completo de la demostración en un navegador que
-  ya tiene datos, abre [la plantilla JSON](docs/examples/software-project.json) desde **WBS →
-  Importar WBS** y elige **Proyecto nuevo**. No reemplaza ningún proyecto existente.
-- **Plantilla de software con Roadmap.** Descarga la [copia JSON](docs/examples/software-project-roadmap.json)
-  y ábrela en **Configuración → Copias del proyecto → Recuperar copia**. Crea un proyecto separado
-  con el mismo WBS, cuatro fases y seis hitos vinculados. En **Temporal**, ve a diciembre de 2026
-  para ver el inicio del ejemplo; un hito queda sin fecha.
+- **Plantilla de software.** Abre la [plantilla única JSON](docs/examples/software-project.json)
+  en **Configuración → Copias del proyecto → Recuperar copia**. Crea un proyecto separado con
+  el WBS original, cuatro fases, seis hitos y cuatro tareas vinculadas. En **Temporal**, ve a
+  diciembre de 2026 para ver el inicio del ejemplo; un hito queda sin fecha.
 - **WBS.** Usa **Nuevo elemento** para crear una rama raíz y **Subelemento** para extenderla
   hasta el nivel 4. Nombra las ramas según el trabajo de tu proyecto. Los UUID no cambian al
   mover elementos; los códigos WBS se calculan a partir de su posición.
@@ -52,11 +50,17 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 - **Vínculos del Roadmap.** Vincula un hito a uno o más elementos WBS del mismo proyecto y añade
   referencias HTTP(S). Mover, renombrar o archivar el WBS conserva los vínculos. Para eliminar
   definitivamente una rama vinculada, primero quita los vínculos en los hitos correspondientes.
+- **Backlog.** Crea, duplica, archiva y restaura tareas por proyecto. Busca por ID `BL-…`,
+  nombre o descripción, combina filtros y selecciona filas para cambiar su estado o prioridad
+  y archivar en lote. En **Propiedades** puedes cambiar el responsable, el esfuerzo y la fecha
+  límite, añadir referencias y vincular el WBS y un hito. En WBS y Roadmap, abre **Tareas
+  relacionadas** para consultarlas sin cambiar el alcance ni el avance.
 - **Intercambio y recuperación.** Exporta el WBS o ramas en JSON, o un CSV del proyecto, la
   selección o los resultados filtrados. Importa JSON con vista previa. Usa **Configuración →
   Copias del proyecto** para descargar o recuperar una copia completa sin sobrescribir el
-  proyecto existente. Las copias nuevas incluyen ambos módulos; los JSON de V0.1.1 siguen siendo
-  recuperables. Las exportaciones de WBS no incluyen el Roadmap.
+  proyecto existente. El Backlog exporta un CSV de todas sus tareas. Las copias nuevas incluyen
+  los tres módulos; los JSON anteriores siguen siendo recuperables. El intercambio WBS no
+  incluye Roadmap ni Backlog.
 
 ### Atajos y comprobaciones rápidas
 
@@ -69,12 +73,13 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 - En tabla, **F2** abre la edición de nombre y **Intro** guarda. **Escape** cierra la celda sin
   descartar el borrador. Puedes usar las flechas al enfocar un separador de columna para cambiar
   la anchura. La última vista, orientación y configuración de columnas se guardan por proyecto.
-- Para probar la importación de una rama, usa el [ejemplo de validación de software](docs/examples/wbs-demo.json).
+- Para probar la importación de una rama, recupera la plantilla de software y exporta una rama
+  como JSON desde WBS.
   Revisa [formatos, límites y recuperación](docs/WBS_IMPORT_EXPORT.md) antes de importar datos reales.
 
 El estado, la prioridad y el progreso manual del Roadmap no modifican el WBS. La vista temporal
-no es un Gantt: no hay tareas, dependencias ni programación automática. No se incluyen Backlog,
-Kanban ni Dashboard. El modo conectado sincroniza los cambios guardados entre equipos
+no es un Gantt. No se incluyen Kanban, Gantt, sprints, dependencias avanzadas, Mi jornada ni
+Dashboard. El modo conectado sincroniza los cambios guardados entre equipos
 cuando la instancia tiene habilitada la migración de Realtime; no transmite borradores.
 
 ## Supabase: modo conectado
@@ -90,8 +95,8 @@ inicio de sesión usa correo y contraseña de usuarios autorizados. Las polític
 [base de datos](docs/DATABASE.md) aplican los roles owner, editor y viewer en cada proyecto.
 
 La demostración y Supabase no comparten datos. Una configuración incompleta o una conexión
-fallida no cambia a IndexedDB. **V0.1.2 necesita la séptima migración** antes de usar el
-Roadmap y las copias nuevas en modo conectado. El WBS mantiene sus contratos. Consulta el
+fallida no cambia a IndexedDB. **V0.1.3 necesita la novena migración** para Backlog y las
+copias v3 en modo conectado. El WBS y Roadmap mantienen sus contratos. Consulta el
 [procedimiento para un destino autorizado](docs/SUPABASE_SETUP.md#2-aplicar-las-migraciones-en-orden).
 
 ## Verificación

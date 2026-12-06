@@ -1,0 +1,122 @@
+.backlog-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.backlog-toolbar {
+  padding: 8px 12px 0;
+}
+
+.backlog-counts,
+.backlog-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+
+.backlog-counts strong {
+  color: var(--text);
+}
+
+.backlog-table {
+  width: 100%;
+  min-width: 590px;
+  font-size: 0.82rem;
+  text-align: start;
+  border-spacing: 0;
+}
+
+.backlog-table th,
+.backlog-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  text-align: start;
+}
+
+.backlog-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--section);
+}
+
+.backlog-table th:first-child,
+.backlog-table td:first-child {
+  width: 38px;
+  text-align: center;
+}
+
+.backlog-table input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.backlog-table tr[data-selected='true'],
+.backlog-table tr[data-focused='true'] {
+  background: var(--selected);
+}
+
+.backlog-table tr[data-focused='true'] td:first-child {
+  box-shadow: inset 2px 0 var(--focus);
+}
+
+.backlog-id {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.backlog-name {
+  width: 100%;
+  max-width: 34ch;
+  min-width: 16ch;
+}
+
+.backlog-name small {
+  display: block;
+}
+
+.backlog-open {
+  max-width: 100%;
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.backlog-open:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.backlog-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--radius);
+  background: var(--section);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.backlog-tag.status-todo,
+.backlog-tag.status-in_progress {
+  color: var(--accent);
+}
+
+.backlog-tag.status-in_review,
+.backlog-tag.priority-high {
+  color: var(--warning);
+}
+
+.backlog-tag.status-done {
+  color: var(--success);
+}
+
+.backlog-tag.priority-critical {
+  color: var(--danger);
+}

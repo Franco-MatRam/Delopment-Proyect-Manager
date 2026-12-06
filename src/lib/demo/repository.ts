@@ -16,6 +16,7 @@ import type { WbsItem } from '../../features/wbs/model'
 import { assertActiveParent, buildTree, nextPosition } from '../../features/wbs/tree'
 import { WorkspaceError } from '../errors'
 import type { ItemVersion, WorkspaceRepository } from '../repository'
+import { demoBacklog, projectBacklog, unlinkDemoBacklog } from './backlog'
 import { recordActivity, recordItem, recordProject } from './activity'
 import { demoConsolidation, demoWbsSnapshot, recordReference } from './consolidation'
 import { demoRoadmap, projectRoadmap } from './roadmap'
@@ -48,6 +49,7 @@ function getVersionedItem(workspace: DemoWorkspace, input: ItemVersion) {
 export const demoRepository: WorkspaceRepository = {
   ...demoConsolidation,
   ...demoRoadmap,
+  ...demoBacklog,
   listProjects: () =>
     withWorkspace('readonly', ({ projects }) => projects.filter((project) => !project.archived_at)),
 
@@ -266,6 +268,7 @@ export const demoRepository: WorkspaceRepository = {
       )
         throw new WorkspaceError('delete_dependency')
       const groupId = crypto.randomUUID()
+      unlinkDemoBacklog(workspace, projectId, ids, groupId)
       workspace.references = workspace.references.filter((reference) => {
         if (!ids.has(reference.wbs_item_id)) return true
         recordReference(workspace, projectId, reference, reference, 'delete', groupId)
@@ -307,6 +310,7 @@ export function exportDemoWorkspace() {
       backup: makeProjectBackup({
         ...demoWbsSnapshot(workspace, project),
         roadmap: projectRoadmap(workspace, project.id),
+        backlog: projectBacklog(workspace, project.id),
       }),
     }))
     const json = JSON.stringify({ formatVersion: 2, projects }, null, 2) + '\n'

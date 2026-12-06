@@ -4,25 +4,26 @@
 
 - Project Manager es un gestor privado de propósito general. Cada proyecto define libremente
   los nombres de sus ramas WBS y las categorías de sus referencias; no hay una plantilla sectorial.
-- El WBS organiza alcance y entregables; Roadmap organiza planificación de alto nivel. Backlog y
-  ejecución son futuros. Si se implementan, las vistas de ejecución compartirán la identidad de cada tarea.
+- El WBS organiza alcance y entregables; Roadmap organiza planificación de alto nivel. Backlog
+  gestiona las tareas operativas y será la fuente común de las futuras vistas de ejecución.
 - Consulta [el estado](docs/DEVELOPMENT_STATUS.md), [el roadmap](docs/ROADMAP.md) y
   [las decisiones](docs/DECISIONS.md) antes de empezar. Valida el WBS antes de pasar a otros módulos.
 - Implementa cambios pequeños y verificables. No simules capacidades no implementadas: indícalas
   como futuras o no las muestres. Los datos de ejemplo nunca son el WBS oficial.
-- Para cada módulo nuevo, cuando sea pertinente, acompaña su entrega con una plantilla opcional
-  basada en el [WBS de ejemplo de software](docs/examples/software-project.json). Reutiliza su
-  estructura y vincula los registros por UUID cuando el módulo lo permita; no precargues proyectos nuevos.
+- Con cada funcionalidad nueva, amplía la [plantilla única de software](docs/examples/software-project.json)
+  con datos de ejemplo cuando corresponda. Conserva su WBS y sus UUID; vincula los registros por
+  UUID cuando sea posible. No crees plantillas por módulo ni precargues proyectos nuevos.
 
 ## Arquitectura y convenciones
 
+- Trabaja solo en el worktree principal; no crees ni uses worktrees adicionales.
 - Monolito modular: React, TypeScript estricto, Vite, Tailwind, React Router, Lucide y TanStack
   Query. Usa Zod en los límites de entrada y persistencia. npm y su archivo de bloqueo son
   obligatorios. Introduce dependencias solo cuando un caso de uso lo justifique.
 - Interfaz y mensajes de usuario en español; nombres de código, entidades y contratos en inglés.
   Mantén componentes pequeños, tipos explícitos donde aporten información y errores recuperables.
 - `src/app`: rutas, marco, sesión y caché. `src/features`: modelos y lógica por funcionalidad
-  (auth, projects, wbs, roadmap, settings). `src/components/ui`: controles comunes. `src/lib`: contrato de
+  (auth, projects, wbs, roadmap, backlog, settings). `src/components/ui`: controles comunes. `src/lib`: contrato de
   persistencia e implementaciones. `src/styles`: tokens y reglas compartidas.
 - Los componentes no llaman directamente al cliente Supabase. Los repositorios comparten un
   contrato; PostgreSQL es la fuente conectada e IndexedDB la demostración aislada. No añadas

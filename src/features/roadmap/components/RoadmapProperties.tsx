@@ -2,11 +2,12 @@ import { Archive, ArchiveRestore, ArrowDown, ArrowUp, History, PanelRightClose }
 import { IconButton } from '../../../components/ui/IconButton'
 import { InlineError } from '../../../components/ui/Notice'
 import type { WorkspaceRepository } from '../../../lib/repository'
+import { RelatedTasks } from '../../backlog/RelatedTasks'
 import type { RoadmapDraft } from '../draft'
-import { isMilestone, priorityLabels, statusLabels } from '../model'
+import { isMilestone, MAX_MILESTONE_REFERENCES, priorityLabels, statusLabels } from '../model'
 import type { MilestoneFields, PhaseFields, RoadmapPhase, RoadmapRecord } from '../model'
 import { byPosition } from '../views'
-import { MilestoneReferences } from './MilestoneReferences'
+import { DraftReferences } from '../../wbs/components/DraftReferences'
 import { WbsLinks } from './WbsLinks'
 
 const adminDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
@@ -182,7 +183,8 @@ export function RoadmapProperties({
                     onChange({ ...form, fields: { ...form.fields, wbs_item_ids } })
                   }
                 />
-                <MilestoneReferences
+                <DraftReferences
+                  limit={MAX_MILESTONE_REFERENCES}
                   references={form.fields.references}
                   editable={canChange}
                   onChange={(references) =>
@@ -228,6 +230,14 @@ export function RoadmapProperties({
               >
                 Cargar versión actual
               </button>
+            )}
+            {record && isMilestone(record) && (
+              <RelatedTasks
+                repository={repository}
+                projectId={projectId}
+                kind="milestone"
+                id={record.id}
+              />
             )}
             {record && form.expectedVersion !== null && (
               <div className="properties-actions">
