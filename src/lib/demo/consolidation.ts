@@ -1,4 +1,4 @@
-import type { Project } from '../../features/projects/model'
+import type { Project, ProjectRecord } from '../../features/projects/model'
 import { placeImportedItems, validateImportRequest } from '../../features/wbs/interchange'
 import { referenceCommandSchema } from '../../features/wbs/references'
 import type { ReferenceFields, WbsReference } from '../../features/wbs/references'
@@ -6,6 +6,7 @@ import { assertActiveParent, buildTree } from '../../features/wbs/tree'
 import { WorkspaceError } from '../errors'
 import type { WorkspaceRepository } from '../repository'
 import { listDemoActivity, recordActivity, recordItem, recordProject } from './activity'
+import { importDemoRoadmap, projectRoadmap } from './roadmap'
 import { demoActorId } from './seed'
 import type { DemoWorkspace } from './seed'
 import {
@@ -52,9 +53,24 @@ export function recordReference(
   })
 }
 
+export function demoWbsSnapshot(workspace: DemoWorkspace, project: ProjectRecord) {
+  const items = workspace.items.filter(({ project_id }) => project_id === project.id)
+  const ids = new Set(items.map(({ id }) => id))
+  return {
+    project,
+    items,
+    references: workspace.references.filter(({ wbs_item_id }) => ids.has(wbs_item_id)),
+  }
+}
+
 export const demoConsolidation: Pick<
   WorkspaceRepository,
-  'listReferences' | 'changeReference' | 'listActivity' | 'readSnapshot' | 'importStructure'
+  | 'listReferences'
+  | 'changeReference'
+  | 'listActivity'
+  | 'readSnapshot'
+  | 'readProjectBackup'
+  | 'importStructure'
 > = {
   listActivity: listDemoActivity,
 
@@ -125,14 +141,15 @@ export const demoConsolidation: Pick<
     }),
 
   readSnapshot: (projectId) =>
+    withWorkspace('readonly', (workspace) =>
+      demoWbsSnapshot(workspace, getProject(workspace, projectId)),
+    ),
+
+  readProjectBackup: (projectId) =>
     withWorkspace('readonly', (workspace) => {
-      const project = getProject(workspace, projectId)
-      const items = projectItems(workspace, projectId)
-      const ids = new Set(items.map(({ id }) => id))
       return {
-        project,
-        items,
-        references: workspace.references.filter(({ wbs_item_id }) => ids.has(wbs_item_id)),
+        ...demoWbsSnapshot(workspace, getProject(workspace, projectId)),
+        roadmap: projectRoadmap(workspace, projectId),
       }
     }),
 
@@ -191,6 +208,7 @@ export const demoConsolidation: Pick<
       }))
       workspace.items.push(...items)
       workspace.references.push(...references)
+      if (request.roadmap) importDemoRoadmap(workspace, projectId, request.roadmap)
       for (const item of items)
         recordItem(workspace, null, item, { id: requestId, action: 'imported' })
       for (const reference of references)

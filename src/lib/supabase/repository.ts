@@ -1,9 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { projectFieldsSchema, projectSchema } from '../../features/projects/model'
+import {
+  roadmapActivityPageSchema,
+  roadmapActivityQuerySchema,
+} from '../../features/roadmap/activity'
+import { roadmapCommandSchema, roadmapSnapshotSchema } from '../../features/roadmap/model'
 import { activityPageSchema, activityQuerySchema } from '../../features/wbs/activity'
 import { deleteBranchSchema, wbsBatchSchema } from '../../features/wbs/batch'
-import { projectSnapshotSchema, validateImportRequest } from '../../features/wbs/interchange'
+import {
+  projectBackupSnapshotSchema,
+  projectSnapshotSchema,
+  validateImportRequest,
+} from '../../features/wbs/interchange'
 import { itemFieldsSchema, itemNameSchema, itemSchema } from '../../features/wbs/model'
 import { referenceCommandSchema, referenceSchema } from '../../features/wbs/references'
 import { fromDatabaseError, WorkspaceError } from '../errors'
@@ -13,11 +22,12 @@ import type { Database } from './database'
 type RpcResponse = {
   data: unknown
   error: { code: string; message: string } | null
+  status: number
 }
 
 async function parseResponse<T>(response: PromiseLike<RpcResponse>, schema: z.ZodType<T>) {
-  const { data, error } = await response
-  if (error) throw fromDatabaseError(error)
+  const { data, error, status } = await response
+  if (error) throw fromDatabaseError(error, status)
   const parsed = schema.safeParse(data)
   if (!parsed.success) throw new WorkspaceError('database')
   return parsed.data
@@ -164,10 +174,45 @@ export function createSupabaseRepository(client: SupabaseClient<Database>): Work
         projectSnapshotSchema,
       ),
 
+    readProjectBackup: (projectId) =>
+      parseResponse(
+        client.rpc('read_project_backup', { in_project_id: projectId }),
+        projectBackupSnapshotSchema,
+      ),
+
+    readRoadmap: (projectId) =>
+      parseResponse(
+        client.rpc('read_roadmap', { in_project_id: projectId }),
+        roadmapSnapshotSchema,
+      ),
+
+    changeRoadmap: async (input) => {
+      const { projectId, ...command } = parseInput(input, roadmapCommandSchema)
+      return parseResponse(
+        client.rpc('change_roadmap', { in_project_id: projectId, in_command: command }),
+        roadmapSnapshotSchema,
+      )
+    },
+
+    listRoadmapActivity: async (input) => {
+      const { projectId, target, before } = parseInput(input, roadmapActivityQuerySchema)
+      return parseResponse(
+        client.rpc('list_roadmap_activity', {
+          in_project_id: projectId,
+          in_entity_type: target?.entity ?? null,
+          in_entity_id: target?.id ?? null,
+          in_before_at: before?.created_at ?? null,
+          in_before_id: before?.id ?? null,
+        }),
+        roadmapActivityPageSchema,
+      )
+    },
+
     importStructure: async (input) => {
       const { requestId, projectId, ...command } = validateImportRequest(input)
+      const rpc = command.roadmap ? 'import_project_backup' : 'import_wbs_structure'
       return parseResponse(
-        client.rpc('import_wbs_structure', {
+        client.rpc(rpc, {
           in_project_id: projectId,
           in_request_id: requestId,
           in_command: command,

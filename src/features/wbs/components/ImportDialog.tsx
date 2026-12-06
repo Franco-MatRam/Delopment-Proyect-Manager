@@ -159,6 +159,7 @@ export function ImportDialog({
   const title = backupOnly ? 'Recuperar copia del proyecto' : 'Importar WBS'
   const itemCount = document?.items.length ?? 0
   const linkCount = document?.references.length ?? 0
+  const roadmap = document?.roadmap
   return (
     <Dialog title={title} className="dialog-wide" busy={saving} onClose={close}>
       {saved ? (
@@ -167,6 +168,8 @@ export function ImportDialog({
             Importación completada en «{saved.name}»: {itemCount}{' '}
             {itemCount === 1 ? 'elemento' : 'elementos'} y {linkCount}{' '}
             {linkCount === 1 ? 'referencia' : 'referencias'}.
+            {roadmap &&
+              ` Roadmap: ${roadmap.phases.length} fases y ${roadmap.milestones.length} hitos.`}
           </p>
           <div className="dialog-actions">
             <button className="button button-primary" type="button" onClick={close}>
@@ -234,6 +237,18 @@ export function ImportDialog({
                   <dt>Archivados</dt>
                   <dd>{counts.archivedCount}</dd>
                 </div>
+                {roadmap && (
+                  <>
+                    <div>
+                      <dt>Fases</dt>
+                      <dd>{roadmap.phases.length}</dd>
+                    </div>
+                    <div>
+                      <dt>Hitos</dt>
+                      <dd>{roadmap.milestones.length}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
               <p className="muted">
                 {counts.levels
@@ -244,14 +259,14 @@ export function ImportDialog({
                 {source.legacy
                   ? 'Copia de demostración v1 · se recupera un proyecto por vez.'
                   : isBackup
-                    ? 'Copia del proyecto · esquema 1'
+                    ? 'Copia del proyecto · esquema ' + document.schemaVersion
                     : 'Estructura WBS · esquema 1'}
               </p>
               {counts.archivedCount > 0 && (
                 <p className="tone-warning">Los elementos archivados seguirán en Archivados.</p>
               )}
               {!document.items.length && (
-                <p className="tone-warning">El archivo creará un proyecto sin elementos.</p>
+                <p className="tone-warning">El archivo creará un proyecto sin elementos WBS.</p>
               )}
               <StructurePreview key={document.project.id} document={document} />
             </section>
@@ -297,6 +312,7 @@ export function ImportDialog({
                     onChange={(event) => setPreserveIds(event.currentTarget.checked)}
                   />
                   Conservar UUID de elementos y referencias si no hay colisiones
+                  {roadmap && ' (incluye fases e hitos)'}
                 </label>
               )}
             </>

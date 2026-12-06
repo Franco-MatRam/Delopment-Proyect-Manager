@@ -15,6 +15,9 @@ project-manager-demostracion*.json
 *.tsbuildinfo
 *.local
 *.log
+# Configuración y credenciales locales. Solo se versiona la plantilla pública.
+*.env
+.envrc
 .env
 .env.*
 !.env.example

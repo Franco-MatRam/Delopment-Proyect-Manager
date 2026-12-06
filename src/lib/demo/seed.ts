@@ -1,4 +1,6 @@
 import type { Project, ProjectRecord } from '../../features/projects/model'
+import type { RoadmapEvent } from '../../features/roadmap/activity'
+import type { RoadmapSnapshot } from '../../features/roadmap/model'
 import type { ActivityEvent } from '../../features/wbs/activity'
 import type { ReservedPosition } from '../../features/wbs/batch'
 import type { WbsItem } from '../../features/wbs/model'
@@ -23,6 +25,8 @@ export type DemoWorkspace = {
   activity: ActivityEvent[]
   reservedPositions: (ReservedPosition & { project_id: string })[]
   imports: { id: string; fingerprint: string }[]
+  roadmap: RoadmapSnapshot
+  roadmapActivity: RoadmapEvent[]
 }
 
 function seedItem(
@@ -68,6 +72,8 @@ export function createDemoSeed(): DemoWorkspace {
     activity: [],
     reservedPositions: [],
     imports: [],
+    roadmap: { phases: [], milestones: [] },
+    roadmapActivity: [],
     items: [
       seedItem(1, null, 0, 'Diseño de la solución'),
       seedItem(2, 1, 0, 'Arquitectura de la aplicación'),

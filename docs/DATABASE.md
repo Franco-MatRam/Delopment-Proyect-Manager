@@ -3,14 +3,47 @@
 Las migraciones de [supabase/migrations](../supabase/migrations) apuntan a PostgreSQL 17; la
 restricción `NULLS NOT DISTINCT` requiere como mínimo PostgreSQL 15.
 
-| Tabla             | Responsabilidad                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `profiles`        | Perfil vinculado a Auth. Existe para usuarios previos y se crea al añadir una cuenta.   |
-| `projects`        | Datos de proyecto, creador y fechas administrativas.                                    |
-| `project_members` | Membresía única por proyecto/usuario con rol owner, editor o viewer.                    |
-| `wbs_items`       | UUID permanente, padre, posición, propiedades, archivado propio y versión.              |
-| `wbs_references`  | Enlaces HTTP(S) por UUID de elemento y marca de modificación para concurrencia.         |
-| `activity_log`    | Auditoría con elemento, actor, valores anterior/posterior y correlación de transacción. |
+| Tabla               | Responsabilidad                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `profiles`          | Perfil vinculado a Auth. Existe para usuarios previos y se crea al añadir una cuenta.   |
+| `projects`          | Datos de proyecto, creador y fechas administrativas.                                    |
+| `project_members`   | Membresía única por proyecto/usuario con rol owner, editor o viewer.                    |
+| `wbs_items`         | UUID permanente, padre, posición, propiedades, archivado propio y versión.              |
+| `wbs_references`    | Enlaces HTTP(S) por UUID de elemento y marca de modificación para concurrencia.         |
+| `activity_log`      | Auditoría con elemento, actor, valores anterior/posterior y correlación de transacción. |
+| `roadmap_entries`   | Fases e hitos discriminados por tipo, orden, fechas opcionales, archivado y versión.    |
+| `roadmap_wbs_links` | Relación N:M de hitos a elementos WBS, con FKs de proyecto compuesto.                   |
+| `roadmap_activity`  | Auditoría separada de la planificación, con actor, fecha y valores antes/después.       |
+
+## Modelo del Roadmap (V0.1.2)
+
+La migración [20261205000100_project_roadmap.sql](../supabase/migrations/20261205000100_project_roadmap.sql)
+se añade a las seis de V0.1.1. No altera filas, referencias, versiones ni posiciones WBS.
+
+- `roadmap_entries`: UUID único y tipo `phase` o `milestone`. Comparten nombre, descripción,
+  objetivo, entregable, orden, versión, autoría y fechas administrativas. Una fase tiene
+  `start_on` y `end_on` opcionales; si están ambas, inicio ≤ fin. Un hito admite `phase_id`
+  nulo, `target_on` opcional, prioridad, estado, avance entero de 0 a 100, criterios y notas.
+  Las fechas de planificación son `date`, no instantes con zona.
+- Las referencias web del hito son una colección ordenada de título, tipo y URL HTTP(S)
+  (hasta 50). Se guardan con el hito y su versión. La FK de fase compuesta incluye tipo y
+  proyecto para que un hito no pueda ser padre, referenciarse a sí mismo ni cruzar un proyecto.
+- `roadmap_wbs_links` impide pares duplicados, enlaces a fases y cruces entre proyectos.
+  El borrado permanente de cualquier elemento WBS vinculado se rechaza; su RPC revierte todo
+  el borrado, incluidas las referencias propias y el historial generado en ese intento. Un
+  archivado no elimina la relación ni cambia el destino.
+- `change_roadmap` reutiliza el bloqueo transaccional y la autorización de owner/editor. Un
+  reordenamiento intercambia posiciones del mismo grupo y comprueba ambas versiones. Archivar
+  una fase no escribe ni cambia las versiones de sus hitos. Guardar un hito o restaurarlo
+  exige una fase activa si tiene fase. Restaurar la fase no limpia archivados propios.
+- `read_roadmap` y `list_roadmap_activity` requieren membresía. Las tres tablas tienen RLS
+  y lectura explícita para `authenticated`; ni owner ni editor escriben directamente. Los
+  RPC fijan `search_path` vacío. La auditoría se escribe en la transacción y registra también
+  la edición de vínculos y referencias, sin guardar ninguna credencial ni dato de sesión.
+- `read_project_backup` usa una única instantánea para ambos módulos. `import_project_backup`
+  reutiliza el importador WBS sin exponer su núcleo, valida el grafo de Roadmap y aplica todo
+  o nada con el recibo original de la solicitud. El RPC antiguo sigue sirviendo a WBS y V1,
+  pero rechaza contenido Roadmap. No se copian cuentas, roles ni eventos anteriores.
 
 ## Jerarquía y concurrencia
 
@@ -82,6 +115,12 @@ membresías se leen por usuario. Un viewer no escribe. Los proyectos, membresía
 aceptan escrituras directas del rol autenticado. Los RPC de escritura comprueban la cuenta y el rol
 explícitamente. Los triggers escriben auditoría en la misma transacción; el cliente no puede
 inventarla, editarla ni eliminarla. Una eliminación de referencia conserva solo el valor anterior.
+`authenticated` recibe `SELECT` explícito para las lecturas protegidas por RLS y
+`EXECUTE` solo para los RPC públicos del espacio de trabajo. La edición directa de metadatos
+se limita a las columnas `display_name` y `preferences` del perfil propio. Ningún rol de
+navegador tiene privilegios sobre `fpm_private`. No se necesita el acceso automático a
+tablas nuevas. Consulta la [guía de Supabase](SUPABASE_SETUP.md) para configurar la instancia.
+
 `list_wbs_activity` exige membresía y pagina por `(created_at, id)` descendente, opcionalmente por
 elemento, acción o fecha. Solo devuelve nombres visibles de actores asociados a los eventos
 autorizados, no sus correos. La duplicación se registra en la copia; una importación registra

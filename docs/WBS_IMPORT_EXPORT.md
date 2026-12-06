@@ -1,13 +1,14 @@
-# Intercambio y recuperación del WBS
+# Intercambio del WBS y copias del proyecto
 
 ## Elegir el archivo correcto
 
-| Formato                      | Dónde se descarga                            | Qué conserva                                                                 | Dónde se importa                                      |
-| ---------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
-| JSON `fpm-wbs` v1            | WBS → Exportar WBS                           | Todo el WBS o ramas, propiedades, referencias y opción de incluir archivados | WBS → Importar WBS                                    |
-| JSON `fpm-project-backup` v1 | Configuración → Descargar copia del proyecto | Metadatos básicos, WBS completo (incluidos archivados) y referencias         | Configuración → Recuperar copia, o WBS → Importar WBS |
-| JSON de demostración v1      | Configuración → Descargar copia JSON         | Todos los proyectos locales, elementos y referencias compatibles             | Recuperar copia; elige un proyecto por vez            |
-| CSV UTF-8                    | WBS → Exportar WBS                           | Vista plana para consulta, análisis o informes                               | No se importa en Project Manager                      |
+| Formato                                  | Dónde se descarga                            | Qué conserva                                                                 | Dónde se importa                                      |
+| ---------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| JSON `fpm-wbs` v1                        | WBS → Exportar WBS                           | Todo el WBS o ramas, propiedades, referencias y opción de incluir archivados | WBS → Importar WBS                                    |
+| JSON `fpm-project-backup` v2             | Configuración → Descargar copia del proyecto | Metadatos, WBS y Roadmap completos, referencias, vínculos y archivados       | Configuración → Recuperar copia, o WBS → Importar WBS |
+| JSON de demostración v2                  | Configuración → Descargar copia JSON         | Copias completas de los proyectos del navegador                              | Recuperar copia; elige un proyecto por vez            |
+| Copias del proyecto y de demostración v1 | Descargadas en la V0.1.1 o anterior          | WBS y referencias compatibles; se recuperan con Roadmap vacío                | Recuperar copia                                       |
+| CSV UTF-8                                | WBS → Exportar WBS                           | Vista plana para consulta, análisis o informes                               | No se importa en Project Manager                      |
 
 Una exportación de ramas no es una copia recuperable de todo el proyecto. Ninguno de los formatos
 nuevos contiene historial, miembros, roles, perfiles, credenciales, preferencias visuales ni
@@ -108,8 +109,8 @@ WBS ni un estado de ejecución en los elementos. El importador solo lee los camp
    filas CRLF y BOM UTF-8; las celdas que una hoja podría interpretar como fórmula se escapan como
    texto. En Excel, si no se separan las columnas, importa como UTF-8 delimitado por coma.
 3. Desde **WBS → Importar WBS**, elige un JSON. El límite es 8 MiB, 2000 elementos y 4000
-   referencias por archivo. También se aplican a las copias; para estructuras que exceden estos
-   límites usa exportaciones de ramas.
+   referencias WBS por proyecto. También se aplican a las copias. Para intercambio WBS de
+   estructuras mayores puedes usar exportaciones de ramas, que no incluyen el Roadmap.
 4. Revisa el origen, la estructura, las cantidades por nivel, las referencias, los archivados y
    las advertencias. Los errores críticos bloquean la confirmación. Selecciona un proyecto nuevo,
    nuevas ramas en el actual o una rama activa que admita la profundidad entrante. Añadir exige
@@ -121,12 +122,33 @@ WBS ni un estado de ejecución en los elementos. El importador solo lee los camp
 
 ## Recuperar una copia
 
-En **Configuración → Copias del proyecto**, descarga la copia v1 del proyecto activo. Usa
-**Recuperar copia** para previsualizarla y restaurarla en otro proyecto; puedes cambiar el nombre
-antes de confirmar. En una copia de demostración antigua (`formatVersion: 1`) selecciona el
-proyecto de origen; el formato anterior no tenía referencias ni fecha de exportación. Una copia
-v1 de demostración generada ahora puede incluir `references`. La restauración nunca reemplaza el
-proyecto original ni vuelve a asignar accesos de equipo.
+En **Configuración → Copias del proyecto**, descarga la copia v2 del proyecto activo. Usa
+**Recuperar copia** para previsualizarla y restaurarla como proyecto nuevo; puedes cambiar el nombre
+antes de confirmar. Las copias de demostración con `formatVersion: 1` (con o sin referencias)
+siguen siendo recuperables eligiendo un proyecto activo. Las nuevas usan `formatVersion: 2`
+con `projects: [{ archived, backup }]`, donde cada `backup` es una copia completa v2. Si la
+copia general supera 8 MiB, descarga las copias por proyecto. No se sobrescribe el original
+ni se vuelven a asignar accesos de equipo.
+
+### Esquema 2: extensión de la copia completa
+
+Además de los campos del esquema 1, `fpm-project-backup` con `schemaVersion: 2` exige
+`roadmap: { phases: [], milestones: [] }`, incluso cuando no hay planificación. Admite
+hasta 2000 fases y 2000 hitos por proyecto, con un máximo de 2000 vínculos WBS y 50 referencias
+web por hito. El límite total de 8 MiB sigue aplicándose.
+
+| Ámbito              | Campos portables                                                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fase e hito         | `id`, `position`, `name`, `description`, `objective`, `deliverable`, `created_at`, `updated_at`, `archived_at`                                                                                                                          |
+| Fase                | `start_on`, `end_on`: fechas ISO `AAAA-MM-DD` o `null`                                                                                                                                                                                  |
+| Hito                | `phase_id` (UUID de fase de la copia o `null`), `target_on` (fecha o `null`), `priority` (`low`, `normal`, `high`), `status` (`planned`, `in_progress`, `blocked`, `completed`), `progress` (entero 0–100), `acceptance_notes`, `notes` |
+| Relaciones del hito | `wbs_item_ids` (UUID únicos de elementos de la misma copia), `references` (lista ordenada de `{ title, type, url }`)                                                                                                                    |
+
+Los UUID de Roadmap y posiciones de cada grupo no se repiten. El orden y el archivado propio se
+preservan. Por defecto se generan UUID nuevos y se remapean `phase_id` y `wbs_item_ids` a la
+copia, no al proyecto original. Conservar IDs exige que estén libres; ante un conflicto o una
+copia malformada se revierte todo, incluido el alta de proyecto. Se restablecen las versiones a 1
+y la autoría a la cuenta que recupera. Se registra un historial nuevo, no se importa el anterior.
 
 ## Local y conectado
 

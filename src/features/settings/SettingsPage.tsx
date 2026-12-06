@@ -153,12 +153,8 @@ function ProjectSettings({
     setTask('download')
     setTaskError('')
     try {
-      const data = await exportDemoWorkspace()
-      downloadFile(
-        JSON.stringify(data, null, 2),
-        'project-manager-demostracion.json',
-        'application/json',
-      )
+      const json = await exportDemoWorkspace()
+      downloadFile(json, 'project-manager-demostracion.json', 'application/json')
     } catch (error) {
       setTaskError(errorMessage(error))
     } finally {
@@ -295,7 +291,8 @@ function ProjectSettings({
                   otros dispositivos.
                 </p>
                 <p className="muted">
-                  La copia de demostración v1 reúne todos los proyectos de este navegador.
+                  La copia de demostración reúne el WBS y el Roadmap de todos los proyectos de este
+                  navegador.
                 </p>
                 <button
                   className="button button-secondary self-start"

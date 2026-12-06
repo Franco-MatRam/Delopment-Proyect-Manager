@@ -1,9 +1,10 @@
-# Project Manager
+# Development Proyect Manager
 
-**V0.1.1 — General Project Management Foundation**
+**V0.1.2 — Project Roadmap** · Integración verificada en Supabase alojado; checklist manual pendiente.
 
 Gestor privado de proyectos de propósito general. Organiza el alcance, los entregables y los
-criterios de aceptación en una estructura de desglose del trabajo (WBS). Sirve para proyectos
+criterios de aceptación en una estructura de desglose del trabajo (WBS) y los hitos de alto nivel
+en el Roadmap. Sirve para proyectos
 de distintos sectores: cada uno empieza vacío, con ramas de nombre libre y sin una plantilla
 obligatoria. La demostración «Proyecto de software» muestra entregables de diseño, desarrollo,
 pruebas y puesta en producción de una aplicación.
@@ -29,6 +30,10 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 - **Plantilla de software.** Para usar el WBS completo de la demostración en un navegador que
   ya tiene datos, abre [la plantilla JSON](docs/examples/software-project.json) desde **WBS →
   Importar WBS** y elige **Proyecto nuevo**. No reemplaza ningún proyecto existente.
+- **Plantilla de software con Roadmap.** Descarga la [copia JSON](docs/examples/software-project-roadmap.json)
+  y ábrela en **Configuración → Copias del proyecto → Recuperar copia**. Crea un proyecto separado
+  con el mismo WBS, cuatro fases y seis hitos vinculados. En **Temporal**, ve a diciembre de 2026
+  para ver el inicio del ejemplo; un hito queda sin fecha.
 - **WBS.** Usa **Nuevo elemento** para crear una rama raíz y **Subelemento** para extenderla
   hasta el nivel 4. Nombra las ramas según el trabajo de tu proyecto. Los UUID no cambian al
   mover elementos; los códigos WBS se calculan a partir de su posición.
@@ -40,10 +45,18 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 - **Referencias e historial.** Vincula documentación u otros enlaces HTTP(S) a un elemento y
   elige un tipo general o **Personalizado…** para escribir una categoría. Consulta los cambios
   por elemento o proyecto, con filtros y valores anteriores y posteriores.
+- **Roadmap.** Crea fases e hitos con fechas opcionales, objetivos y entregables. Usa **Lista**
+  para ordenar y filtrar y **Temporal** para recorrer intervalos y fechas objetivo por meses o
+  trimestres. Las dos vistas comparten selección y borrador en **Propiedades**. Los hitos sin
+  fecha siguen accesibles en su propia sección. El historial registra cambios por hito, fase y proyecto.
+- **Vínculos del Roadmap.** Vincula un hito a uno o más elementos WBS del mismo proyecto y añade
+  referencias HTTP(S). Mover, renombrar o archivar el WBS conserva los vínculos. Para eliminar
+  definitivamente una rama vinculada, primero quita los vínculos en los hitos correspondientes.
 - **Intercambio y recuperación.** Exporta el WBS o ramas en JSON, o un CSV del proyecto, la
   selección o los resultados filtrados. Importa JSON con vista previa. Usa **Configuración →
   Copias del proyecto** para descargar o recuperar una copia completa sin sobrescribir el
-  proyecto existente.
+  proyecto existente. Las copias nuevas incluyen ambos módulos; los JSON de V0.1.1 siguen siendo
+  recuperables. Las exportaciones de WBS no incluyen el Roadmap.
 
 ### Atajos y comprobaciones rápidas
 
@@ -59,21 +72,22 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 - Para probar la importación de una rama, usa el [ejemplo de validación de software](docs/examples/wbs-demo.json).
   Revisa [formatos, límites y recuperación](docs/WBS_IMPORT_EXPORT.md) antes de importar datos reales.
 
-No se implementan estados de ejecución, porcentajes de avance, cronograma ni módulos de
-planificación. El WBS distingue **Activos** y **Archivados** y permite seguir cambios mediante
-el historial. No se importan CSV ni se restaura una versión arbitraria del historial.
+El estado, la prioridad y el progreso manual del Roadmap no modifican el WBS. La vista temporal
+no es un Gantt: no hay tareas, dependencias ni programación automática. No se incluyen Backlog,
+Kanban, Dashboard ni colaboración en tiempo real.
 
-## Supabase: modo conectado preparado, no habilitado
+## Supabase: modo conectado
 
-Se conservan el adaptador, la autenticación de usuarios autorizados, los roles por proyecto
-(owner, editor y viewer), RLS, auditoría y las [migraciones versionadas](supabase/migrations).
-No se ha configurado una instancia remota ni aplicado cambios en ella.
+Sigue la [guía de configuración y validación](docs/SUPABASE_SETUP.md) para usar un Supabase
+independiente desde dos PCs. El modo conectado requiere la URL del proyecto y una clave
+publishable, o la clave `anon` heredada, en `.env.local` a partir de [.env.example](.env.example). El
+inicio de sesión usa correo y contraseña de usuarios autorizados. Las políticas de la
+[base de datos](docs/DATABASE.md) aplican los roles owner, editor y viewer en cada proyecto.
 
-Para una futura validación autorizada, se necesita un esquema con todas las migraciones,
-registro público desactivado, una cuenta de pruebas y la URL y clave pública indicadas en
-[.env.example](.env.example). No se necesitan claves administrativas en el frontend. Si la
-configuración del modo conectado es incompleta o falla la conexión, la aplicación no pasa al
-modo local automáticamente. Consulta la [base de datos](docs/DATABASE.md) para los detalles.
+La demostración y Supabase no comparten datos. Una configuración incompleta o una conexión
+fallida no cambia a IndexedDB. **V0.1.2 necesita la séptima migración** antes de usar el
+Roadmap y las copias nuevas en modo conectado. El WBS mantiene sus contratos. Consulta el
+[procedimiento para un destino autorizado](docs/SUPABASE_SETUP.md#2-aplicar-las-migraciones-en-orden).
 
 ## Verificación
 
@@ -91,6 +105,9 @@ En Windows también puedes usar Microsoft Edge instalado: establece
 `$env:PM_PW_CHANNEL = 'msedge'` antes de ejecutar Playwright y omite la instalación de Chromium.
 Playwright inicia un servidor local en modo demostración. Las pruebas SQL ejecutan las migraciones
 reales en PostgreSQL efímero (PGlite), con roles y `auth.uid()` simulados; no contactan Supabase.
+La suite optativa `test:e2e:supabase` prueba Auth y PostgREST contra un Supabase Docker o una
+instancia alojada de pruebas configurada explícitamente; consulta
+[cómo ejecutarla](docs/SUPABASE_SETUP.md#6-validar-la-infraestructura).
 Para revisar la compilación en el navegador, usa `npm.cmd run preview`.
 
 Consulta [estado y lista de aprobación](docs/DEVELOPMENT_STATUS.md),

@@ -1,4 +1,4 @@
-import { projectFieldsSchema, projectSchema } from '../../features/projects/model'
+import { projectFieldsSchema } from '../../features/projects/model'
 import type { Project, ProjectFields } from '../../features/projects/model'
 import {
   archiveProblem,
@@ -10,14 +10,15 @@ import {
   selectionRoots,
   wbsBatchSchema,
 } from '../../features/wbs/batch'
-import { itemFieldsSchema, itemNameSchema, itemSchema } from '../../features/wbs/model'
+import { makeProjectBackup, MAX_FILE_BYTES } from '../../features/wbs/interchange'
+import { itemFieldsSchema, itemNameSchema } from '../../features/wbs/model'
 import type { WbsItem } from '../../features/wbs/model'
-import { referenceSchema } from '../../features/wbs/references'
 import { assertActiveParent, buildTree, nextPosition } from '../../features/wbs/tree'
 import { WorkspaceError } from '../errors'
 import type { ItemVersion, WorkspaceRepository } from '../repository'
 import { recordActivity, recordItem, recordProject } from './activity'
-import { demoConsolidation, recordReference } from './consolidation'
+import { demoConsolidation, demoWbsSnapshot, recordReference } from './consolidation'
+import { demoRoadmap, projectRoadmap } from './roadmap'
 import { demoActorId } from './seed'
 import type { DemoWorkspace } from './seed'
 import {
@@ -46,6 +47,7 @@ function getVersionedItem(workspace: DemoWorkspace, input: ItemVersion) {
 
 export const demoRepository: WorkspaceRepository = {
   ...demoConsolidation,
+  ...demoRoadmap,
   listProjects: () =>
     withWorkspace('readonly', ({ projects }) => projects.filter((project) => !project.archived_at)),
 
@@ -257,6 +259,9 @@ export const demoRepository: WorkspaceRepository = {
       if (
         workspace.items.some(
           (item) => item.parent_id && ids.has(item.parent_id) && !ids.has(item.id),
+        ) ||
+        workspace.roadmap.milestones.some(({ wbs_item_ids }) =>
+          wbs_item_ids.some((id) => ids.has(id)),
         )
       )
         throw new WorkspaceError('delete_dependency')
@@ -295,10 +300,18 @@ export const demoRepository: WorkspaceRepository = {
 }
 
 export function exportDemoWorkspace() {
-  return withWorkspace('readonly', ({ formatVersion, projects, items, references }) => ({
-    formatVersion,
-    projects: projects.map((project) => projectSchema.parse(project)),
-    items: items.map((item) => itemSchema.parse(item)),
-    references: references.map((reference) => referenceSchema.parse(reference)),
-  }))
+  return withWorkspace('readonly', (workspace) => {
+    if (workspace.projects.length > 1000) throw new WorkspaceError('import_limit')
+    const projects = workspace.projects.map((project) => ({
+      archived: Boolean(project.archived_at),
+      backup: makeProjectBackup({
+        ...demoWbsSnapshot(workspace, project),
+        roadmap: projectRoadmap(workspace, project.id),
+      }),
+    }))
+    const json = JSON.stringify({ formatVersion: 2, projects }, null, 2) + '\n'
+    if (new TextEncoder().encode(json).length > MAX_FILE_BYTES)
+      throw new WorkspaceError('import_limit')
+    return json
+  })
 }

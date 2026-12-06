@@ -267,7 +267,11 @@ test('exports selected branches without duplicates and recovers a project withou
   await page.getByRole('button', { name: 'Descargar copia del proyecto' }).click()
   const backupData = await downloadBytes(await backedUp)
   const backup = JSON.parse(backupData.toString('utf8'))
-  expect(backup).toMatchObject({ format: 'fpm-project-backup', schemaVersion: 1 })
+  expect(backup).toMatchObject({
+    format: 'fpm-project-backup',
+    schemaVersion: 2,
+    roadmap: { phases: [], milestones: [] },
+  })
   expect(backup.items).toHaveLength(11)
   expect(backupData.toString('utf8')).not.toMatch(/created_by|actor_id|"role"/)
   await page.getByRole('button', { name: 'Recuperar copia' }).click()

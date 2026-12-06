@@ -2,13 +2,15 @@
 
 Project Manager es una SPA de React/TypeScript en un monolito modular. No requiere un backend
 propio: Vite sirve el frontend; el modo conectado usa la autenticación, el SQL transaccional y la
-API PostgREST de Supabase. Esta entrega no configura el servicio remoto.
+API PostgREST de Supabase. La [guía de configuración](SUPABASE_SETUP.md) distingue la preparación
+local del despliegue autorizado.
 
 | Área                                          | Responsabilidad                                                                             |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `src/app`                                     | Arranque y configuración de ejecución, control de sesión, caché de TanStack Query y layout. |
 | `src/features/projects`                       | Modelo de proyectos y roles.                                                                |
 | `src/features/wbs`                            | Modelo, tres vistas, edición, referencias, historial e intercambio.                         |
+| `src/features/roadmap`                        | Modelo de planificación, Lista y Temporal, borrador, filtros e historial por proyecto.      |
 | `src/features/auth` / `src/features/settings` | Inicio de sesión, proyectos y recuperación de copias.                                       |
 | `src/lib`                                     | Contrato del repositorio, validación de configuración y adaptadores de datos.               |
 | `supabase`                                    | Migraciones, políticas de acceso y reglas transaccionales.                                  |
@@ -19,6 +21,9 @@ API PostgREST de Supabase. Esta entrega no configura el servicio remoto.
 una base IndexedDB exclusiva y una transacción de lectura/escritura por mutación. No guarda
 sesiones ni se mezcla con datos conectados. En modo conectado el adaptador invoca RPC tipados y
 valida sus resultados con Zod. Los componentes de WBS no dependen de la tecnología de almacenamiento.
+Vite solo entrega al navegador la configuración pública validada. El cliente conectado centraliza
+Auth y PostgREST y conserva la sesión en el navegador por origen de la aplicación e instancia.
+Las demás capas usan el repositorio y el acceso de sesión sin llamar al SDK.
 
 TanStack Query gestiona el conjunto de proyectos del usuario y una caché WBS por UUID de proyecto.
 Vuelve a leer tras una escritura o al recuperar el foco/conexión y no reejecuta mutaciones
@@ -80,3 +85,22 @@ escribir en la consulta. Sus anchos, columnas, vista y orientación se validan y
 
 Las futuras tareas se referenciarán por UUID de WBS, sin acoplar la jerarquía a datos de
 ejecución. No hay trabajo sin conexión sincronizado, canales realtime ni capa de escritorio.
+
+## Roadmap (V0.1.2)
+
+La ruta de Roadmap se carga bajo demanda. Lista y Temporal proyectan la consulta `roadmap`
+del proyecto y comparten filtros, selección por UUID y un borrador ligado a la versión de
+lectura. Cambiar de vista no guarda ni descarta. En caso de fallo de escritura se conserva
+el borrador; en caso de conflicto se exige recargar explícitamente. Cambiar la escala o el
+periodo no escribe datos. Los intervalos se recortan al periodo visible; si una fase tiene
+solo un extremo, se marca únicamente esa fecha.
+
+El editor de hitos consulta el WBS con la misma clave de caché del módulo WBS y muestra los
+nombres, códigos y archivados efectivos actuales. Solo persiste UUID: no se copian las
+propiedades WBS. El Roadmap no modifica el WBS, salvo que sus vínculos impiden la eliminación
+permanente mientras exista una referencia. Comparte las reglas y el formulario de referencias HTTP(S).
+
+IndexedDB añade el Roadmap y su actividad al mismo registro y conserva la clave, versión y
+datos existentes. En Supabase, una única mutación aplica el cambio, valida la versión y los
+vínculos y escribe el evento. Las copias completas usan una lectura coherente de ambos
+módulos y un RPC propio para evitar restauraciones incompletas contra un esquema antiguo.

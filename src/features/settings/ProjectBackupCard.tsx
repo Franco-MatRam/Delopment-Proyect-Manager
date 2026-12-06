@@ -5,7 +5,7 @@ import { datedFilename, downloadFile } from '../../lib/download'
 import { errorMessage } from '../../lib/errors'
 import type { WorkspaceRepository } from '../../lib/repository'
 import type { Project } from '../projects/model'
-import { formatDocumentJson, makeDocument } from '../wbs/interchange'
+import { formatDocumentJson, makeProjectBackup } from '../wbs/interchange'
 
 export function ProjectBackupCard({
   project,
@@ -26,9 +26,9 @@ export function ProjectBackupCard({
     setDownloading(true)
     setError('')
     try {
-      const snapshot = await repository.readSnapshot(project.id)
+      const snapshot = await repository.readProjectBackup(project.id)
       downloadFile(
-        formatDocumentJson(makeDocument(snapshot, 'fpm-project-backup')),
+        formatDocumentJson(makeProjectBackup(snapshot)),
         datedFilename(snapshot.project.name, 'copia-proyecto', 'json'),
         'application/json',
       )
@@ -48,8 +48,8 @@ export function ProjectBackupCard({
         </div>
       </header>
       <p className="muted">
-        La copia v1 incluye el WBS completo, las referencias y las ramas archivadas. No incluye
-        cuentas, permisos ni historial. Se restaura en un proyecto separado.
+        La copia incluye el WBS y el Roadmap completos, con sus vínculos, referencias y elementos
+        archivados. No incluye cuentas, permisos ni historial. Se recupera en un proyecto separado.
       </p>
       <div className="settings-actions">
         <button

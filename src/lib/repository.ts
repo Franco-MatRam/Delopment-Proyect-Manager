@@ -1,7 +1,13 @@
 import type { Project, ProjectFields } from '../features/projects/model'
+import type { RoadmapActivityPage, RoadmapActivityQuery } from '../features/roadmap/activity'
+import type { RoadmapCommand, RoadmapSnapshot } from '../features/roadmap/model'
 import type { ActivityPage, ActivityQuery } from '../features/wbs/activity'
 import type { DeleteBranch, WbsBatch } from '../features/wbs/batch'
-import type { ImportRequest, ProjectSnapshot } from '../features/wbs/interchange'
+import type {
+  ImportRequest,
+  ProjectBackupSnapshot,
+  ProjectSnapshot,
+} from '../features/wbs/interchange'
 import type { ItemFields, WbsItem } from '../features/wbs/model'
 import type { ReferenceCommand, WbsReference } from '../features/wbs/references'
 
@@ -24,5 +30,9 @@ export interface WorkspaceRepository {
   listReferences(projectId: string, itemId: string): Promise<WbsReference[]>
   changeReference(command: ReferenceCommand): Promise<void>
   readSnapshot(projectId: string): Promise<ProjectSnapshot>
+  readProjectBackup(projectId: string): Promise<ProjectBackupSnapshot>
   importStructure(request: ImportRequest): Promise<Project>
+  readRoadmap(projectId: string): Promise<RoadmapSnapshot>
+  changeRoadmap(command: RoadmapCommand): Promise<RoadmapSnapshot>
+  listRoadmapActivity(query: RoadmapActivityQuery): Promise<RoadmapActivityPage>
 }

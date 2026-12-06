@@ -21,6 +21,6 @@ export default defineConfig({
     command: 'npm run dev -- --port 4175 --strictPort',
     url: baseURL,
     reuseExistingServer: false,
-    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '', VITE_SUPABASE_ANON_KEY: '' },
   },
 })

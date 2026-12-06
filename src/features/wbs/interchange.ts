@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { WorkspaceError } from '../../lib/errors'
 import { projectFieldsSchema, projectRecordSchema } from '../projects/model'
+import { findRoadmapError, portableRoadmap, remapRoadmap } from '../roadmap/interchange'
+import { portableRoadmapSchema, roadmapSnapshotSchema } from '../roadmap/model'
 import { itemFieldsSchema, itemSchema, MAX_DEPTH } from './model'
 import type { WbsItem } from './model'
 import { referenceFieldsSchema, referenceSchema } from './references'
@@ -60,20 +62,34 @@ const structureFields = {
   items: z.array(portableItemSchema).max(MAX_IMPORT_ITEMS),
   references: z.array(portableReferenceSchema).max(MAX_IMPORT_REFERENCES),
 }
-const documentSchema = z.object({
+const legacyDocumentSchema = z.object({
   // These format IDs are a compatibility contract, not the product name.
   format: z.enum(['fpm-wbs', 'fpm-project-backup']),
   schemaVersion: z.literal(1),
   exportedAt: date,
   project: portableProjectSchema,
   ...structureFields,
+  roadmap: z.never().optional(),
 })
+const backupDocumentSchema = legacyDocumentSchema.extend({
+  format: z.literal('fpm-project-backup'),
+  schemaVersion: z.literal(2),
+  roadmap: portableRoadmapSchema,
+})
+const documentSchema = z.discriminatedUnion('schemaVersion', [
+  legacyDocumentSchema,
+  backupDocumentSchema,
+])
 
 const legacySchema = z.object({
   formatVersion: z.literal(1),
   projects: z.array(portableProjectSchema.safeExtend({ archived_at: date.nullable() })).max(1000),
   items: z.array(portableItemSchema.safeExtend({ project_id: uuid })).max(MAX_IMPORT_ITEMS),
   references: structureFields.references.optional().default([]),
+})
+const demoBackupSchema = z.object({
+  formatVersion: z.literal(2),
+  projects: z.array(z.object({ archived: z.boolean(), backup: backupDocumentSchema })).max(1000),
 })
 
 const destinationSchema = z.discriminatedUnion('kind', [
@@ -86,6 +102,7 @@ const importRequestSchema = z.object({
   projectId: uuid,
   destination: destinationSchema,
   ...structureFields,
+  roadmap: portableRoadmapSchema.optional(),
 })
 
 export const projectSnapshotSchema = z.object({
@@ -93,8 +110,12 @@ export const projectSnapshotSchema = z.object({
   items: z.array(itemSchema),
   references: z.array(referenceSchema),
 })
+export const projectBackupSnapshotSchema = projectSnapshotSchema.extend({
+  roadmap: roadmapSnapshotSchema,
+})
 
 export type ProjectSnapshot = z.infer<typeof projectSnapshotSchema>
+export type ProjectBackupSnapshot = z.infer<typeof projectBackupSnapshotSchema>
 export type PortableItem = z.infer<typeof portableItemSchema>
 export type PortableReference = z.infer<typeof portableReferenceSchema>
 export type WbsDocument = z.infer<typeof documentSchema>
@@ -146,7 +167,11 @@ function fieldErrors(error: z.ZodError) {
   return messages
 }
 
-function findStructureError({ items, references }: Pick<WbsDocument, 'items' | 'references'>) {
+function findStructureError({
+  items,
+  references,
+  roadmap,
+}: Pick<WbsDocument, 'items' | 'references' | 'roadmap'>) {
   const nodes = new Map(items.map((item) => [item.id, item]))
   if (nodes.size !== items.length) return 'Hay identificadores de elementos duplicados.'
   if (new Set(references.map(({ id }) => id)).size !== references.length)
@@ -172,7 +197,7 @@ function findStructureError({ items, references }: Pick<WbsDocument, 'items' | '
       parentId = parent.parent_id
     }
   }
-  return null
+  return roadmap ? findRoadmapError(roadmap, new Set(nodes.keys())) : null
 }
 
 export function readImportSource(text: string, backupOnly = false): ImportSource {
@@ -191,6 +216,23 @@ export function readImportSource(text: string, backupOnly = false): ImportSource
     ])
 
   if ('formatVersion' in raw && !('format' in raw)) {
+    if (raw.formatVersion === 2) {
+      const parsed = demoBackupSchema.safeParse(raw)
+      if (!parsed.success) return failure(fieldErrors(parsed.error))
+      const projects = new Set<string>()
+      const documents: WbsDocument[] = []
+      for (const { archived, backup } of parsed.data.projects) {
+        const problem = findStructureError(backup)
+        if (problem) return failure([backup.project.name + ': ' + problem])
+        if (projects.has(backup.project.id))
+          return failure(['La copia tiene proyectos con identificadores duplicados.'])
+        projects.add(backup.project.id)
+        if (!archived) documents.push(backup)
+      }
+      if (!documents.length)
+        return failure(['La copia no contiene proyectos activos recuperables.'])
+      return { documents, legacy: false, errors: [] }
+    }
     if (raw.formatVersion !== 1)
       return failure(['La versión de la copia de demostración no es compatible.'])
     const parsed = legacySchema.safeParse(raw)
@@ -234,8 +276,11 @@ export function readImportSource(text: string, backupOnly = false): ImportSource
 
   if (!('format' in raw) || (raw.format !== 'fpm-wbs' && raw.format !== 'fpm-project-backup'))
     return failure(['El formato no corresponde a un intercambio WBS ni a una copia compatible.'])
-  if (!('schemaVersion' in raw) || raw.schemaVersion !== 1)
-    return failure(['Versión de esquema no compatible: esta aplicación admite la versión 1.'])
+  if (
+    !('schemaVersion' in raw) ||
+    (raw.schemaVersion !== 1 && !(raw.schemaVersion === 2 && raw.format === 'fpm-project-backup'))
+  )
+    return failure(['Versión de esquema no compatible con este formato.'])
   if (backupOnly && raw.format !== 'fpm-project-backup')
     return failure([
       'Este archivo es una estructura WBS, no una copia. Impórtalo desde la barra WBS.',
@@ -332,6 +377,21 @@ export function formatDocumentJson(document: WbsDocument) {
   return json
 }
 
+export function makeProjectBackup(snapshot: ProjectBackupSnapshot) {
+  // The old projection remains the source of truth for WBS ordering and portable reference fields.
+  const { roadmap, ...wbs } = snapshot
+  const portable = portableRoadmap(roadmap)
+  if (!portable.success) throw new WorkspaceError('export_invalid')
+  const backup = backupDocumentSchema.safeParse({
+    ...makeDocument(wbs, 'fpm-project-backup'),
+    format: 'fpm-project-backup',
+    schemaVersion: 2,
+    roadmap: portable.data,
+  })
+  if (!backup.success || findStructureError(backup.data)) throw new WorkspaceError('export_invalid')
+  return backup.data
+}
+
 export function prepareImport(
   document: WbsDocument,
   projectId: string,
@@ -354,6 +414,7 @@ export function prepareImport(
       id: keep ? reference.id : crypto.randomUUID(),
       wbs_item_id: ids.get(reference.wbs_item_id)!,
     })),
+    ...(document.roadmap && { roadmap: remapRoadmap(document.roadmap, ids, keep) }),
   }
 }
 
@@ -362,6 +423,7 @@ export function validateImportRequest(input: ImportRequest) {
   if (
     !parsed.success ||
     findStructureError(parsed.data) ||
+    (parsed.data.roadmap && parsed.data.destination.kind !== 'new') ||
     (!parsed.data.items.length && parsed.data.destination.kind !== 'new')
   )
     throw new WorkspaceError('invalid_input')

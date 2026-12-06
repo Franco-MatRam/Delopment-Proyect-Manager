@@ -1,6 +1,7 @@
 project_id = "general-project-manager"
 
 [api]
+enabled = true
 schemas = ["public"]
 
 [db]
@@ -13,6 +14,7 @@ sql_paths = ["./seed.sql"]
 [auth]
 site_url = "http://127.0.0.1:5173"
 enable_signup = false
+enable_anonymous_sign_ins = false
 
 [auth.email]
-enable_signup = false
+enabled = true
