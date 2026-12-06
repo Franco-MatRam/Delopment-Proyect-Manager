@@ -1,106 +1,87 @@
 # Estado de desarrollo
 
-**V0.1.1 — General Project Management Foundation.** Primera entrega de Project Manager de
-propósito general, basada en las funcionalidades de la V0.1.4 de origen. Esta versión no inicia
-la planificación ni la ejecución.
+**V0.1.2 — Project Roadmap.** Séptima migración aplicada e integración verificada en la
+instancia Supabase autorizada. Checklist manual pendiente; no se publicó el frontend.
 
 ## Implementado
 
-- Alta, selección y edición de proyectos. Un proyecto nuevo empieza con el WBS vacío; el sector
-  no añade restricciones. La demostración inicial organiza los entregables de un proyecto de software.
-  La [plantilla JSON](examples/software-project.json) permite importar el mismo WBS como proyecto nuevo.
-- WBS de cuatro niveles identificados por profundidad, con ramas de nombre libre, UUID estables y
-  códigos derivados de la posición. Incluye búsqueda, selección simple y múltiple, arrastre,
-  movimiento por teclado, duplicación, archivado y restauración. La eliminación permanente solo
-  se ofrece desde Archivados, con confirmación por nombre y reserva de la posición eliminada.
-- Árbol, diagrama y tabla sincronizados por UUID, con los mismos borradores y comandos. Las
-  preferencias visuales por proyecto siguen en el navegador; no cambian la jerarquía.
-- Referencias HTTP(S) con tipos generales, categorías personalizadas y compatibilidad con las
-  categorías anteriores. Historial por elemento y proyecto con actor, fecha, filtros, valores
-  anteriores y posteriores y paginación.
-- Exportación de WBS completo o parcial a JSON y exportación CSV de proyecto, filtros o
-  selección. Importación JSON con vista previa y guardado transaccional. Recuperación de copias
-  completas, incluidas copias anteriores de la demostración, en un proyecto separado.
-- IndexedDB conserva los proyectos, elementos, referencias e historial existentes sin reiniciar
-  el almacén. Se mantiene el adaptador para PostgreSQL/Supabase, con roles, RLS y auditoría.
-  La migración adicional de categorías no reescribe filas ni cambia los RPC.
+- El WBS conserva proyectos, árbol/diagrama/tabla sincronizados, cuatro niveles, operaciones de
+  rama, referencias, historial e intercambio parcial. Se conserva el contenido previo de IndexedDB.
+- Roadmap por proyecto: fases e hitos con objetivos, entregables y fechas opcionales. Los hitos
+  tienen fase opcional, criterios, notas, estado, prioridad y porcentaje de avance manual. Lista y
+  Temporal comparten selección y borrador, con filtros, historial y propiedades contraíbles.
+- Vista temporal de seis meses o cuatro trimestres, navegación por periodo o mes, indicador de hoy
+  y sección de elementos sin fecha. Las fases con una sola fecha muestran ese extremo, no un
+  intervalo supuesto. No hay tareas, Gantt, Backlog, Kanban ni Dashboard.
+- Sincronización de cambios guardados entre PCs en modo conectado. La migración de
+  Realtime está aplicada en Supabase alojado. Los borradores permanecen locales.
+- Orden manual de fases e hitos activos dentro de su grupo. Archivar una fase oculta sus hitos
+  en Activos sin cambiar sus registros ni su archivado propio. Los vínculos N:M al WBS se mantienen
+  al renombrar, mover o archivar y bloquean la eliminación permanente hasta que se quiten.
+- Copias completas v2 atómicas que incluyen WBS y Roadmap. Las copias v1 siguen siendo legibles;
+  el intercambio WBS JSON v1 y CSV no cambian. No se importan permisos, sesiones ni historial anterior.
+- [Plantilla de software con Roadmap](examples/software-project-roadmap.json): copia opcional
+  recuperable como proyecto nuevo con el WBS de ejemplo y planificación vinculada.
 
-## Verificación y límites
+## Verificación
 
-### Infraestructura de Supabase (sin cambio de versión)
+Las seis migraciones y la integración de **V0.1.1** ya se habían validado en la instancia
+alojada durante la etapa de infraestructura. Esa validación no cubre el Roadmap de V0.1.2.
 
-- La configuración valida la URL y la clave pública antes de incluirlas en el frontend.
-  `VITE_SUPABASE_PUBLISHABLE_KEY` tiene prioridad y `VITE_SUPABASE_ANON_KEY` sigue disponible
-  como alternativa heredada. Sin configuración se usa IndexedDB; con configuración inválida o
-  error de conexión no se cambia de almacenamiento.
-- Un cliente centralizado recupera la sesión en el mismo origen del navegador y mantiene la
-  sesión de otros dispositivos al cerrar la actual. El contrato de persistencia y los formatos
-  de intercambio no cambian. No existe sincronización automática entre la demo y Supabase.
-- Se conservan las seis migraciones: el modelo actual, los permisos explícitos, RLS y la
-  auditoría transaccional no necesitan cambios para iniciar una instancia independiente.
-  La [guía de Supabase](SUPABASE_SETUP.md) contiene los pasos, la suite optativa y el checklist
-  del despliegue autorizado.
+| Comprobación                               | Resultado                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript, ESLint, Prettier y compilación | Correctos. Vite conserva los avisos no bloqueantes de Zod y de tamaño del paquete principal.                                                                                                                                                    |
+| Vitest                                     | 87 aprobadas. Incluyen 30 de PostgreSQL con Auth simulado (PGlite), y casos de transporte HTTP simulado.                                                                                                                                        |
+| Playwright con IndexedDB                   | 54 aprobadas en Chromium (1440 × 900 y 1024 × 650), incluyendo las regresiones del WBS.                                                                                                                                                         |
+| Supabase Docker real                       | Las siete migraciones aplicadas en una instancia aislada con CLI 3.5.0. Cuatro pruebas aprobadas contra Auth y PostgREST reales, con cortes de guardado simulados. Se verificó además que `viewer` no escribe y `editor` guarda con su autoría. |
 
-### Pruebas
+- **Supabase alojado:** `read_roadmap` devolvía `404 / PGRST202` porque faltaba
+  `20261205000100`. La CLI confirmó el destino, el dry-run mostró solo esa migración sin
+  semillas y el listado posterior confirmó las siete versiones. El WBS y el Roadmap
+  respondieron `200`. El recuento y las huellas de proyectos, membresías, elementos WBS,
+  referencias e historial coincidieron antes y después de migrar, antes de la suite.
+- **Integración alojada:** cuatro pruebas aprobadas en Edge contra Auth y PostgREST, con
+  proyectos nuevos de prueba. Se verificaron RLS, permisos y acceso por proyecto.
+- **Realtime en Docker:** siete pruebas conectadas aprobadas. Se verificaron notificaciones
+  sin recarga, borradores protegidos, rechazo de canales privados ajenos y consulta periódica
+  sin WebSocket.
+- **Migración de Realtime en Supabase alojado:** el dry-run listó únicamente
+  `20261205000200`, sin semillas. Tras aplicarla, la CLI confirmó las ocho migraciones.
+  Pasaron las siete pruebas conectadas, incluidas sincronización sin recarga, protección de
+  borradores, aislamiento de canales privados y actualización periódica sin WebSocket.
+- **Pendiente:** cerrar las comprobaciones manuales (incluida segunda PC, si se usa).
 
-| Entorno                                   | Resultado                                                                                                                                                                                 |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript, compilación, ESLint, Prettier | Correctos. Vite conserva los avisos no bloqueantes de Zod y tamaño del paquete principal. Una compilación de prueba excluyó una clave administrativa ficticia y rechazó la configuración. |
-| Vitest, Testing Library y simulación      | 75 pruebas aprobadas, incluidas 25 de PostgreSQL (PGlite) y pruebas del adaptador con respuestas HTTP simuladas.                                                                          |
-| Playwright en modo local (IndexedDB)      | 46 pruebas aprobadas en Edge (Chromium), en 1440 × 900 y 1024 × 650.                                                                                                                      |
-| Supabase local real (CLI 3.5.0, Docker)   | Se aplicaron las seis migraciones. Pasaron los dos casos de Auth/PostgREST tanto con clave publishable como con la clave `anon` heredada.                                                 |
-| Supabase alojado                          | Seis migraciones aplicadas y confirmadas en el historial; dos pruebas de integración aprobadas en Edge contra Auth y PostgREST reales.                                                    |
+## Comprobaciones manuales — Roadmap
 
-Los flujos de navegador de demostración verifican dos proyectos de sectores distintos, la
-conservación de datos en IndexedDB y la recuperación de categorías anteriores. Las pruebas
-PGlite usan PostgreSQL efímero con roles y `auth.uid()` simulados. Ejecutan las migraciones
-reales, comprueban sus permisos sin depender de concesiones automáticas y verifican que el seed
-no crea datos por defecto ni duplica el ejemplo cuando se activa de forma explícita.
+- [ ] Crea una fase sin fecha y otra con inicio y fin. Intenta guardar un fin anterior al inicio:
+      debe rechazarse. Crea un hito sin fase ni fecha. Asígnalo a una fase y comprueba el orden
+      al subir y bajar fases e hitos.
+- [ ] Abre un hito, edita nombre, objetivo, entregable, criterios y notas. Cambia a **Temporal**
+      sin guardar y verifica selección y borrador. Guarda y vuelve a **Lista**: solo debe haber
+      un hito. Verifica el estado, prioridad y porcentaje; 101 % no se admite.
+- [ ] En **Temporal**, alterna **Meses** y **Trimestres**. Usa anterior/siguiente, el selector de
+      mes y **Hoy**. Comprueba intervalos de fase, marcadores por estado, sección sin fecha y
+      combinación de búsqueda con filtros. Repite con el panel contraído y usando solo teclado.
+- [ ] Vincula dos WBS a un hito y uno de ellos a otro hito. Renombra, mueve y archiva el elemento:
+      sus códigos/nombres deben actualizarse en el selector, sin perder vínculos ni alterar
+      estados o avance. Comprueba el rechazo de su eliminación permanente mientras esté vinculado.
+- [ ] Añade/edita una referencia HTTP(S) y rechaza una URL no válida. Archiva un hito, archiva y
+      restaura su fase y verifica que el hito archivado por separado no se restaura hasta pedirlo
+      explícitamente. Revisa el historial por fase, hito y proyecto.
+- [ ] Descarga una copia completa. Intenta importar una copia con un vínculo ausente: no debe
+      crearse ningún proyecto. Recupera una copia válida con otro nombre y comprueba que los UUID
+      de vínculos apuntan a la copia, no al original. Recupera además un JSON v1 sin Roadmap.
+- [ ] Abre el proyecto desde dos sesiones. Guarda en una y trata de guardar un borrador anterior
+      en la otra. El conflicto no debe sobreescribir el cambio; con red interrumpida el borrador se
+      conserva y la aplicación no abre la demostración.
+- [ ] Tras migrar el destino autorizado, inicia sesión como owner/editor/viewer y con una
+      cuenta sin membresía. Comprueba permisos, historial y aislamiento de ambos módulos,
+      también al recargar desde otro equipo. Ejecuta [la suite conectada](SUPABASE_SETUP.md#6-validar-la-infraestructura).
 
-La suite con Supabase local verificó recuperación y renovación de sesión, cierre sin afectar
-otro contexto, persistencia del WBS en las tres vistas, historial, referencias, copia recuperada
-y rechazo de accesos no autorizados. Solo se simuló el corte de una petición de guardado. Además,
-se comprobó contra el PostgREST local que un `viewer` puede leer pero no crear elementos y un
-`editor` puede guardar mediante RPC. Una primera ejecución de la demo en Chromium headless
-tuvo errores de acceso a localhost; la ejecución completa posterior en Edge pasó.
-
-### Comprobación de la instancia alojada
-
-El frontend tiene un flujo de publicación en GitHub Pages preparado. El estado de Supabase
-es independiente de ese despliegue; los pasos de activación están en el [README](../README.md#publicar-el-frontend-en-github-pages).
-
-- La CLI 3.5.0 enlazó el proyecto independiente autorizado. El historial remoto no tenía
-  migraciones y no existían tablas de Project Manager. Tras revisar la simulación, se aplicaron
-  las seis migraciones existentes sin semilla; el historial remoto y el local coinciden.
-- Se verificaron **8 tablas con RLS**, **44 restricciones validadas**, **7 políticas**, el trigger
-  de perfiles y los tres triggers de jerarquía. `authenticated` puede leer las seis tablas
-  públicas bajo RLS y ejecutar los **14 RPC** con `search_path` seguro. No tiene acceso a
-  `fpm_private` ni puede escribir directamente en las tablas, salvo las dos columnas
-  editables del perfil propio. `anon` no tiene acceso a esas tablas ni a los RPC.
-- La Data API está activa. Para las nuevas tablas del esquema `public`, no se detectaron
-  concesiones automáticas de lectura o escritura a los roles de la API y el trigger
-  `ensure_rls` está activo. Auth tiene Email habilitado, con registro público e inicio de
-  sesión anónimo desactivados; las dos cuentas confirmadas pudieron autenticarse.
-- Los dos escenarios de integración pasaron contra Auth y PostgREST alojados: inicio,
-  renovación y cierre de sesión, guardados, WBS en árbol/diagrama/tabla, historial, referencias,
-  recuperación de copias y rechazo de acceso sin membresía o de escritura directa. Solo se
-  simuló el corte de una petición para verificar que queda el borrador. La suite dejó sus
-  proyectos de prueba; no borró datos.
-- En PostgreSQL alojado, una transacción de prueba confirmó que `viewer` lee pero no crea
-  elementos y que `editor` puede guardarlos por RPC con su autoría. Se revirtió la transacción
-  y se confirmó que el proyecto temporal no quedó guardado.
-- **Pendiente:** repetir en dos PCs físicas la [comprobación de acceso y cambios](SUPABASE_SETUP.md#5-configurar-la-segunda-pc).
-  Los dos contextos de Edge no sustituyen esa comprobación. Se mantiene la V0.1.1.
-
-No existe un flujo de estados de ejecución ni un porcentaje de progreso en la base heredada:
-el estado disponible es activo/archivado y el historial muestra los cambios. No se incorporan
-Roadmap, Backlog, Kanban ni Gantt. Tampoco hay sincronización en tiempo real, fusión de copias,
-importación CSV, copias automáticas ni restauración de versiones individuales.
-
-## Lista de aprobación manual
+## Comprobaciones manuales — regresión WBS
 
 - [ ] Abre el modo local con un perfil nuevo. Comprueba la marca **Project Manager**, la
-      versión **v0.1.1** y el ejemplo «Proyecto de software». Si tienes datos anteriores, abre la
+      versión **v0.1.2** y el ejemplo «Proyecto de software». Si tienes datos anteriores, abre la
       misma URL con el mismo perfil (sin borrar el almacenamiento) y verifica que conservas
       proyectos, referencias, historial y preferencias.
 - [ ] Crea dos proyectos de sectores distintos. Comprueba que ambos empiezan vacíos y que puedes

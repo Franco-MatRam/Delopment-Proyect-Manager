@@ -15,6 +15,13 @@ const router = createRouter([
     children: [
       { index: true, element: <Navigate to="/wbs" replace /> },
       { path: 'wbs', element: <WbsPage /> },
+      {
+        path: 'roadmap',
+        lazy: async () => {
+          const { RoadmapPage } = await import('./features/roadmap/RoadmapPage')
+          return { Component: RoadmapPage }
+        },
+      },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/wbs" replace /> },
     ],

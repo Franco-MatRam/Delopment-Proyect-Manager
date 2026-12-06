@@ -1,6 +1,4 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import { createClient } from '@supabase/supabase-js'
 import { itemRevision, prepareCopies } from '../../src/features/wbs/batch'
 import {
   formatDocumentJson,
@@ -9,21 +7,12 @@ import {
   readImportSource,
 } from '../../src/features/wbs/interchange'
 import { buildTree } from '../../src/features/wbs/tree'
-import type { Database } from '../../src/lib/supabase/database'
 import { createSupabaseRepository } from '../../src/lib/supabase/repository'
 import { outsider, owner, supabaseTarget } from './environment'
+import { api, signIn, signInToApi } from './helpers'
 
 const { url, key } = supabaseTarget
 const fixtureName = () => `Validación Supabase ${crypto.randomUUID()}`
-
-async function signIn(page: Page, password = owner.password) {
-  await page.getByLabel('Correo electrónico').fill(owner.email)
-  // Avoid including the password in Playwright's action logs on a failed assertion.
-  await page.getByLabel('Contraseña').evaluate((input: HTMLInputElement, value) => {
-    input.value = value
-  }, password)
-  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
-}
 
 test('signs in, recovers a session, keeps the WBS in sync and preserves a failed draft', async ({
   page,
@@ -110,18 +99,6 @@ test('signs in, recovers a session, keeps the WBS in sync and preserves a failed
     await secondDevice.close()
   }
 })
-
-function api() {
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-}
-
-async function signInToApi(client: ReturnType<typeof api>, account: typeof owner) {
-  const { data, error } = await client.auth.signInWithPassword(account)
-  if (error || !data.session) throw new Error('No se pudo autenticar la cuenta de prueba.')
-  return data.session
-}
 
 test('persists transactional RPC operations and denies direct access to nonmembers', async () => {
   const anonymous = api()

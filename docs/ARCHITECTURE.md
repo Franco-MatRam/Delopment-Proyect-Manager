@@ -10,6 +10,7 @@ local del despliegue autorizado.
 | `src/app`                                     | Arranque y configuración de ejecución, control de sesión, caché de TanStack Query y layout. |
 | `src/features/projects`                       | Modelo de proyectos y roles.                                                                |
 | `src/features/wbs`                            | Modelo, tres vistas, edición, referencias, historial e intercambio.                         |
+| `src/features/roadmap`                        | Modelo de planificación, Lista y Temporal, borrador, filtros e historial por proyecto.      |
 | `src/features/auth` / `src/features/settings` | Inicio de sesión, proyectos y recuperación de copias.                                       |
 | `src/lib`                                     | Contrato del repositorio, validación de configuración y adaptadores de datos.               |
 | `supabase`                                    | Migraciones, políticas de acceso y reglas transaccionales.                                  |
@@ -83,4 +84,33 @@ escribir en la consulta. Sus anchos, columnas, vista y orientación se validan y
 `localStorage` por proyecto y modo.
 
 Las futuras tareas se referenciarán por UUID de WBS, sin acoplar la jerarquía a datos de
-ejecución. No hay trabajo sin conexión sincronizado, canales realtime ni capa de escritorio.
+ejecución. No hay trabajo sin conexión sincronizado ni capa de escritorio.
+
+## Sincronización entre equipos
+
+En Supabase, los eventos confirmados de actividad, cambios de metadatos y membresía emiten
+señales vacías por canales privados de usuario o del proyecto abierto. La política de lectura
+comprueba identidad o acceso al proyecto. Los canales no transportan filas ni conceden acceso
+a datos: el cliente agrupa las señales e invalida las consultas de TanStack Query pertinentes,
+que vuelven a leer mediante los RPC existentes. Las reconexiones resincronizan y, si falta el
+canal, una consulta periódica en primer plano cubre la desconexión. Se mantiene la revisión
+esperada de los borradores; no hay edición colaborativa de un mismo campo.
+
+## Roadmap (V0.1.2)
+
+La ruta de Roadmap se carga bajo demanda. Lista y Temporal proyectan la consulta `roadmap`
+del proyecto y comparten filtros, selección por UUID y un borrador ligado a la versión de
+lectura. Cambiar de vista no guarda ni descarta. En caso de fallo de escritura se conserva
+el borrador; en caso de conflicto se exige recargar explícitamente. Cambiar la escala o el
+periodo no escribe datos. Los intervalos se recortan al periodo visible; si una fase tiene
+solo un extremo, se marca únicamente esa fecha.
+
+El editor de hitos consulta el WBS con la misma clave de caché del módulo WBS y muestra los
+nombres, códigos y archivados efectivos actuales. Solo persiste UUID: no se copian las
+propiedades WBS. El Roadmap no modifica el WBS, salvo que sus vínculos impiden la eliminación
+permanente mientras exista una referencia. Comparte las reglas y el formulario de referencias HTTP(S).
+
+IndexedDB añade el Roadmap y su actividad al mismo registro y conserva la clave, versión y
+datos existentes. En Supabase, una única mutación aplica el cambio, valida la versión y los
+vínculos y escribe el evento. Las copias completas usan una lectura coherente de ambos
+módulos y un RPC propio para evitar restauraciones incompletas contra un esquema antiguo.

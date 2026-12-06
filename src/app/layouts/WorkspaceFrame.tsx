@@ -5,6 +5,7 @@ import { version } from '../../../package.json'
 import { useNetworkStatus } from '../../hooks/useNetworkStatus'
 import { projectsKey } from '../workspace-context'
 import type { WorkspaceAccess, WorkspaceContext } from '../workspace-context'
+import { useWorkspaceRealtime } from '../useWorkspaceRealtime'
 import { Sidebar } from './Sidebar'
 
 export function WorkspaceFrame({ access }: { access: WorkspaceAccess }) {
@@ -19,6 +20,7 @@ export function WorkspaceFrame({ access }: { access: WorkspaceAccess }) {
   const project = activeId
     ? (projects.data?.find((entry) => entry.id === activeId) ?? null)
     : (projects.data?.[0] ?? null)
+  const live = useWorkspaceRealtime(access, project?.id)
 
   const context: WorkspaceContext = {
     access,
@@ -56,6 +58,14 @@ export function WorkspaceFrame({ access }: { access: WorkspaceAccess }) {
             <span className="state-dot" aria-hidden="true" />
             {connection.label}
           </span>
+          {access.mode === 'supabase' && online && projects.isSuccess && (
+            <span
+              className={`realtime-status ${live ? 'tone-good' : 'tone-warning'}`}
+              role="status"
+            >
+              {live ? 'En tiempo real' : 'Actualización periódica'}
+            </span>
+          )}
         </div>
       </header>
       <Sidebar

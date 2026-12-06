@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { readImportSource } from '../../src/features/wbs/interchange'
 
 function properties(page: Page) {
   return page.getByRole('complementary', { name: 'Propiedades' })
@@ -35,7 +36,7 @@ test('opens the demo, exposes the active view, and collapses both panels', async
     }
   })
   await page.goto('/')
-  await expect(page).toHaveTitle('Project Manager')
+  await expect(page).toHaveTitle('Development Proyect Manager')
   await expect(page.getByRole('heading', { name: 'Estructura de trabajo' })).toBeVisible()
   await expect(page.getByText('Demostración local', { exact: true })).toBeVisible()
   await expect(
@@ -124,12 +125,15 @@ test('creates independent projects across sectors, saves metadata and exports a 
   await page.getByRole('button', { name: 'Descargar copia JSON' }).click()
   const download = await downloadEvent
   expect(download.suggestedFilename()).toBe('project-manager-demostracion.json')
-  const backup = JSON.parse(await readFile(await download.path(), 'utf8'))
-  expect(backup).toMatchObject({
-    formatVersion: 1,
-    projects: expect.arrayContaining([expect.objectContaining({ name: clinic })]),
+  const json = await readFile(await download.path(), 'utf8')
+  expect(JSON.parse(json)).toMatchObject({ formatVersion: 2 })
+  const source = readImportSource(json, true)
+  expect(source.errors).toEqual([])
+  expect(source.documents.find(({ project }) => project.name === clinic)?.roadmap).toEqual({
+    phases: [],
+    milestones: [],
   })
-  expect(backup.items).toHaveLength(11)
+  expect(source.documents.find(({ project }) => project.name === demo)?.items).toHaveLength(11)
 
   const wbsLink = page.getByRole('link', { name: 'WBS', exact: true })
   const empty = page.getByRole('heading', { name: 'La estructura está vacía' })

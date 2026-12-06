@@ -2,10 +2,16 @@ import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { projectSchema } from '../../src/features/projects/model'
+import { roadmapActivityPageSchema } from '../../src/features/roadmap/activity'
+import { emptyMilestone, emptyPhase, roadmapSnapshotSchema } from '../../src/features/roadmap/model'
+import type { RoadmapCommand } from '../../src/features/roadmap/model'
 import { activityPageSchema } from '../../src/features/wbs/activity'
 import { itemRevision, prepareCopies } from '../../src/features/wbs/batch'
 import {
+  formatDocumentJson,
+  makeProjectBackup,
   prepareImport,
+  projectBackupSnapshotSchema,
   projectSnapshotSchema,
   readImportSource,
 } from '../../src/features/wbs/interchange'
@@ -32,6 +38,7 @@ const advancedMigration = '20261203000300_wbs_advanced.sql'
 const consolidationMigration = '20261204000100_wbs_consolidation.sql'
 const deletionMigration = '20261204000200_wbs_permanent_deletion.sql'
 const referenceCategoriesMigration = '20261204000300_wbs_reference_categories.sql'
+const roadmapMigration = '20261205000100_project_roadmap.sql'
 
 async function asUser(id: string, role = 'authenticated') {
   await db.exec('reset role')
@@ -146,6 +153,7 @@ beforeAll(async () => {
     [legacyReferenceId, otherRoot, owner],
   )
   await db.exec(await readFile(new URL(referenceCategoriesMigration, migrations), 'utf8'))
+  await db.exec(await readFile(new URL(roadmapMigration, migrations), 'utf8'))
 }, 45_000)
 
 afterAll(async () => {
@@ -172,6 +180,9 @@ describe('PostgreSQL migrations and RPCs', () => {
         ['profiles', true],
         ['project_members', true],
         ['projects', true],
+        ['roadmap_activity', true],
+        ['roadmap_entries', true],
+        ['roadmap_wbs_links', true],
         ['wbs_items', true],
         ['wbs_references', true],
       ].map(([name, signedInRead]) => ({
@@ -652,10 +663,12 @@ async function readSnapshot(id: string) {
   return projectSnapshotSchema.parse(rows[0]?.snapshot)
 }
 
-async function sqlImport(request: ImportRequest) {
+async function sqlImport(request: ImportRequest, complete = Boolean(request.roadmap)) {
   const { projectId, requestId, ...command } = request
   const { rows } = await db.query<{ imported: unknown }>(
-    'select public.import_wbs_structure($1, $2, $3) as imported',
+    complete
+      ? 'select public.import_project_backup($1, $2, $3) as imported'
+      : 'select public.import_wbs_structure($1, $2, $3) as imported',
     [projectId, requestId, JSON.stringify(command)],
   )
   return projectSchema.parse(rows[0]?.imported)
@@ -1179,5 +1192,443 @@ describe('Permanent branch deletion', () => {
     )
     await sqlImport(request)
     expect((await listItems()).find(({ id }) => id === request.items[0]!.id)?.position).toBe(5)
+  })
+})
+
+async function newRoadmapProject() {
+  await asUser(owner)
+  const id = crypto.randomUUID()
+  await db.query('select public.create_workspace_project($1, $2, $3)', [
+    id,
+    'Plan de investigación',
+    '',
+  ])
+  return id
+}
+
+async function changeRoadmap(id: string, command: Record<string, unknown>) {
+  const { rows } = await db.query<{ result: unknown }>(
+    'select public.change_roadmap($1, $2) as result',
+    [id, JSON.stringify(command)],
+  )
+  return roadmapSnapshotSchema.parse(rows[0]?.result)
+}
+
+const applyRoadmap = ({ projectId, ...command }: RoadmapCommand) =>
+  changeRoadmap(projectId, command)
+
+async function readRoadmap(id: string) {
+  const { rows } = await db.query<{ result: unknown }>('select public.read_roadmap($1) as result', [
+    id,
+  ])
+  return roadmapSnapshotSchema.parse(rows[0]?.result)
+}
+
+async function roadmapBackup(id: string) {
+  const { rows } = await db.query<{ result: unknown }>(
+    'select public.read_project_backup($1) as result',
+    [id],
+  )
+  return projectBackupSnapshotSchema.parse(rows[0]?.result)
+}
+
+async function roadmapActivity(
+  id: string,
+  target?: { entity: string; id: string },
+  before?: { created_at: string; id: string },
+) {
+  const { rows } = await db.query<{ result: unknown }>(
+    'select public.list_roadmap_activity($1, $2, $3, $4, $5) as result',
+    [
+      id,
+      target?.entity ?? null,
+      target?.id ?? null,
+      before?.created_at ?? null,
+      before?.id ?? null,
+    ],
+  )
+  return roadmapActivityPageSchema.parse(rows[0]?.result)
+}
+
+const phaseCommand = (id: string, name: string) =>
+  ({
+    projectId: id,
+    kind: 'save',
+    id: crypto.randomUUID(),
+    entity: 'phase',
+    expectedVersion: null,
+    fields: { ...emptyPhase, name },
+  }) satisfies RoadmapCommand
+
+const milestoneCommand = (id: string, name: string) =>
+  ({
+    projectId: id,
+    kind: 'save',
+    id: crypto.randomUUID(),
+    entity: 'milestone',
+    expectedVersion: null,
+    fields: { ...emptyMilestone, name },
+  }) satisfies RoadmapCommand
+
+describe('Project Roadmap in PostgreSQL with simulated Auth', () => {
+  it('validates the fields server-side and rejects stale writes and cross-project relations', async () => {
+    const id = await newRoadmapProject()
+    const externalPhase = await applyRoadmap(phaseCommand(otherProjectId, 'Otra fase'))
+    const phaseInput = phaseCommand(id, 'Análisis')
+    const {
+      phases: [phase],
+    } = await applyRoadmap(phaseInput)
+    expect(phase).toMatchObject({ start_on: null, end_on: null, position: 0, version: 1 })
+    expect(await applyRoadmap(phaseInput)).toEqual({ phases: [phase], milestones: [] })
+    await expect(
+      applyRoadmap({ ...phaseInput, fields: { ...phaseInput.fields, name: 'UUID repetido' } }),
+    ).rejects.toMatchObject({ code: 'PT409' })
+    await expect(
+      applyRoadmap({
+        ...phaseInput,
+        expectedVersion: 1,
+        fields: { ...phaseInput.fields, start_on: '2027-03-01', end_on: '2027-02-28' },
+      }),
+    ).rejects.toMatchObject({ code: 'PT422' })
+    const {
+      phases: [dated],
+    } = await applyRoadmap({
+      ...phaseInput,
+      expectedVersion: 1,
+      fields: { ...phaseInput.fields, start_on: '2027-03-01', end_on: '2027-03-20' },
+    })
+    expect(dated).toMatchObject({
+      id: phase?.id,
+      version: 2,
+      start_on: '2027-03-01',
+      end_on: '2027-03-20',
+    })
+    await expect(applyRoadmap({ ...phaseInput, expectedVersion: 1 })).rejects.toMatchObject({
+      code: 'PT409',
+    })
+    const input = milestoneCommand(id, 'Informe técnico')
+    for (const [fields, message] of [
+      [{ progress: 101 }, 'invalid_input'],
+      [{ progress: 1.5 }, 'invalid_input'],
+      [{ status: 'pausado' }, 'invalid_input'],
+      [{ priority: 'urgente' }, 'invalid_input'],
+      [{ target_on: '2027-02-29' }, 'invalid_input'],
+      [{ target_on: 'infinity' }, 'invalid_input'],
+      [{ phase_id: externalPhase.phases[0]!.id }, 'roadmap_phase'],
+      [{ wbs_item_ids: [otherRoot] }, 'roadmap_link'],
+      [
+        { references: [{ title: 'Inválido', type: 'link', url: 'https://user@example.test' }] },
+        'invalid_input',
+      ],
+    ] as const) {
+      await expect(
+        changeRoadmap(id, { ...input, fields: { ...input.fields, ...fields } }),
+      ).rejects.toMatchObject({ code: 'PT422', message })
+    }
+    expect((await readRoadmap(id)).milestones).toEqual([])
+    const {
+      milestones: [milestone],
+    } = await applyRoadmap({
+      ...input,
+      fields: {
+        ...input.fields,
+        phase_id: phase!.id,
+        status: 'in_progress',
+        priority: 'high',
+        progress: 65,
+      },
+    })
+    expect(milestone).toMatchObject({
+      progress: 65,
+      status: 'in_progress',
+      priority: 'high',
+      target_on: null,
+    })
+    const activity = await roadmapActivity(id, { entity: 'phase', id: phase!.id })
+    expect(activity.events.map(({ action }) => action)).toEqual(['updated', 'created'])
+    expect(activity.events[0]).toMatchObject({
+      actor_id: owner,
+      previous_data: { start_on: null },
+      new_data: { start_on: '2027-03-01' },
+    })
+  })
+
+  it('reorders atomically, preserves independently archived milestones and pages activity', async () => {
+    const id = await newRoadmapProject()
+    const phase = phaseCommand(id, 'Proyecto piloto')
+    const next = phaseCommand(id, 'Publicación')
+    await applyRoadmap(phase)
+    await applyRoadmap(next)
+    const changed = await applyRoadmap({
+      kind: 'reorder',
+      entity: 'phase',
+      projectId: id,
+      id: next.id,
+      expectedVersion: 1,
+      peerId: phase.id,
+      peerVersion: 1,
+    })
+    expect(changed.phases.map(({ id, version }) => [id, version])).toEqual([
+      [next.id, 2],
+      [phase.id, 2],
+    ])
+    const first = milestoneCommand(id, 'Informe')
+    const second = milestoneCommand(id, 'Revisión')
+    await applyRoadmap({ ...first, fields: { ...first.fields, phase_id: phase.id } })
+    await applyRoadmap({ ...second, fields: { ...second.fields, phase_id: phase.id } })
+    const ordered = await applyRoadmap({
+      kind: 'reorder',
+      entity: 'milestone',
+      projectId: id,
+      id: first.id,
+      expectedVersion: 1,
+      peerId: second.id,
+      peerVersion: 1,
+    })
+    expect(ordered.milestones.map(({ id, version }) => [id, version])).toEqual([
+      [second.id, 2],
+      [first.id, 2],
+    ])
+    await expect(
+      applyRoadmap({
+        kind: 'reorder',
+        entity: 'milestone',
+        projectId: id,
+        id: first.id,
+        expectedVersion: 2,
+        peerId: second.id,
+        peerVersion: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'PT409' })
+    const moved = await applyRoadmap({
+      ...second,
+      expectedVersion: 2,
+      fields: { ...second.fields, phase_id: next.id },
+    })
+    expect(moved.milestones[0]).toMatchObject({ id: second.id, phase_id: next.id, position: 0 })
+    const ownArchive = {
+      kind: 'archive',
+      entity: 'milestone',
+      projectId: id,
+      id: first.id,
+      expectedVersion: 2,
+      archived: true,
+    } as const
+    await applyRoadmap(ownArchive)
+    const parentArchive = { ...ownArchive, entity: 'phase', id: phase.id } as const
+    await applyRoadmap(parentArchive)
+    await expect(
+      applyRoadmap({ ...ownArchive, expectedVersion: 3, archived: false }),
+    ).rejects.toMatchObject({ message: 'phase_archived' })
+    await applyRoadmap({ ...parentArchive, expectedVersion: 3, archived: false })
+    expect(
+      (await readRoadmap(id)).milestones.find(({ id }) => id === first.id)?.archived_at,
+    ).not.toBeNull()
+    expect(
+      (await applyRoadmap({ ...ownArchive, expectedVersion: 3, archived: false })).milestones[0]
+        ?.archived_at,
+    ).toBeNull()
+    for (let index = 0; index < 29; index++) {
+      await applyRoadmap({
+        ...first,
+        expectedVersion: index + 4,
+        fields: {
+          ...first.fields,
+          phase_id: phase.id,
+          progress: index + 1,
+        },
+      })
+    }
+    const firstPage = await roadmapActivity(id)
+    expect(firstPage.events).toHaveLength(30)
+    expect(firstPage.next).not.toBeNull()
+    const secondPage = await roadmapActivity(id, undefined, firstPage.next!)
+    expect(secondPage.events.length).toBeGreaterThan(0)
+    expect(
+      firstPage.events.some((event) => secondPage.events.some(({ id }) => event.id === id)),
+    ).toBe(false)
+  })
+
+  it('keeps many-to-many WBS links during rename, move and archive, and blocks silent deletion', async () => {
+    const id = await newRoadmapProject()
+    const a = await createItem(crypto.randomUUID(), null, id, 'Catálogo')
+    const b = await createItem(crypto.randomUUID(), null, id, 'Documentación')
+    const first = milestoneCommand(id, 'Revisar')
+    const second = milestoneCommand(id, 'Publicar')
+    const references = [
+      { title: 'Acta', url: 'https://example.test/acta', type: 'custom:Control' as const },
+    ]
+    await applyRoadmap({
+      ...first,
+      fields: { ...first.fields, wbs_item_ids: [a.id, b.id], references },
+    })
+    await applyRoadmap({ ...second, fields: { ...second.fields, wbs_item_ids: [a.id] } })
+    const renamed = await itemCall('select public.update_wbs_item($1,$2,$3,$4,$5,$6,$7) as item', [
+      id,
+      a.id,
+      a.version,
+      'Página de catálogo',
+      '',
+      '',
+      '',
+    ])
+    const changes = await applyBatch(
+      {
+        kind: 'move',
+        targets: [itemRevision(renamed)],
+        destination: { placement: 'inside', anchor: itemRevision(b) },
+      },
+      id,
+    )
+    const moved = changes.find(({ id }) => id === a.id)!
+    const archived = await itemCall('select public.set_wbs_archived($1,$2,$3,true) as item', [
+      id,
+      a.id,
+      moved.version,
+    ])
+    const backup = await roadmapBackup(id)
+    expect(backup.roadmap.milestones[0]).toMatchObject({ id: first.id, references })
+    expect(backup.roadmap.milestones[0]!.wbs_item_ids).toEqual([a.id, b.id].sort())
+    expect(backup.roadmap.milestones[1]!.wbs_item_ids).toEqual([a.id])
+    const code = buildTree(backup.items).find(({ item }) => item.id === a.id)!.code
+    const remove = () =>
+      db.query('select public.delete_wbs_branch($1,$2,$3,$4)', [
+        id,
+        a.id,
+        code,
+        JSON.stringify([itemRevision(archived)]),
+      ])
+    await expect(remove()).rejects.toMatchObject({ message: 'delete_dependency' })
+    expect(await roadmapBackup(id)).toEqual(backup)
+    await applyRoadmap({
+      ...first,
+      expectedVersion: 1,
+      fields: { ...first.fields, references, wbs_item_ids: [b.id] },
+    })
+    await applyRoadmap({ ...second, expectedVersion: 1 })
+    await remove()
+    expect((await roadmapBackup(id)).items.map(({ id }) => id)).toEqual([b.id])
+  })
+
+  it('isolates read and write access by role and project, including history and raw relations', async () => {
+    const id = await newRoadmapProject()
+    const wbs = await createItem(crypto.randomUUID(), null, id)
+    const input = milestoneCommand(id, 'Lectura con membresía')
+    await applyRoadmap({ ...input, fields: { ...input.fields, wbs_item_ids: [wbs.id] } })
+    await asAdmin()
+    await db.query(
+      "insert into public.project_members (project_id,user_id,role) values ($1,$2,'viewer'),($1,$3,'editor')",
+      [id, viewer, editor],
+    )
+    await asUser(viewer)
+    expect((await readRoadmap(id)).milestones[0]?.id).toBe(input.id)
+    expect((await roadmapActivity(id)).events).toHaveLength(1)
+    await expect(applyRoadmap(phaseCommand(id, 'No autorizado'))).rejects.toMatchObject({
+      code: '42501',
+    })
+    await asUser(editor)
+    const result = await applyRoadmap(phaseCommand(id, 'Cambio autorizado'))
+    expect(result.phases[0]?.created_by).toBe(editor)
+    await expect(
+      db.query('update public.roadmap_entries set name = $1 where project_id = $2', [
+        'Escritura directa',
+        id,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' })
+    await expect(
+      db.query('delete from public.roadmap_activity where project_id = $1', [id]),
+    ).rejects.toMatchObject({ code: '42501' })
+    await asUser(outsider)
+    await expect(readRoadmap(id)).rejects.toMatchObject({ code: '42501' })
+    await expect(roadmapActivity(id)).rejects.toMatchObject({ code: '42501' })
+    await expect(roadmapBackup(id)).rejects.toMatchObject({ code: '42501' })
+    for (const table of ['roadmap_entries', 'roadmap_wbs_links', 'roadmap_activity']) {
+      expect(
+        (await db.query('select project_id from public.' + table + ' where project_id = $1', [id]))
+          .rows,
+      ).toEqual([])
+    }
+    await asUser('', 'anon')
+    await expect(readRoadmap(id)).rejects.toMatchObject({ code: '42501' })
+  })
+
+  it('recovers V2 backups atomically with stable receipts and no old audit or permissions', async () => {
+    const id = await newRoadmapProject()
+    const wbs = await createItem(crypto.randomUUID(), null, id)
+    const phase = phaseCommand(id, 'Trabajo inicial')
+    const milestone = milestoneCommand(id, 'Entregar informe')
+    await applyRoadmap(phase)
+    await applyRoadmap({
+      ...milestone,
+      fields: {
+        ...milestone.fields,
+        phase_id: phase.id,
+        wbs_item_ids: [wbs.id],
+        progress: 85,
+      },
+    })
+    await applyRoadmap({
+      kind: 'archive',
+      entity: 'phase',
+      projectId: id,
+      id: phase.id,
+      expectedVersion: 1,
+      archived: true,
+    })
+    const snapshot = await roadmapBackup(id)
+    const doc = readImportSource(formatDocumentJson(makeProjectBackup(snapshot)), true)
+      .documents[0]!
+    const destination = {
+      kind: 'new' as const,
+      project: { name: 'Copia de investigación', description: '' },
+    }
+    const request = prepareImport(doc, crypto.randomUUID(), destination, false)
+    await expect(sqlImport(request, false)).rejects.toMatchObject({ code: 'PT422' })
+    const invalidMilestone = { ...request.roadmap!.milestones[0]!, phase_id: phase.id }
+    await expect(
+      sqlImport({
+        ...request,
+        roadmap: {
+          ...request.roadmap!,
+          milestones: [invalidMilestone],
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PT422' })
+    await asAdmin()
+    for (const table of [
+      'projects',
+      'wbs_items',
+      'activity_log',
+      'roadmap_entries',
+      'roadmap_activity',
+    ]) {
+      const column = table === 'projects' ? 'id' : 'project_id'
+      expect(
+        (
+          await db.query(
+            'select ' + column + ' from public.' + table + ' where ' + column + ' = $1',
+            [request.projectId],
+          )
+        ).rows,
+      ).toEqual([])
+    }
+    await asUser(owner)
+    const saved = await sqlImport(request)
+    expect(await sqlImport(request)).toEqual(saved)
+    expect((await roadmapActivity(request.projectId)).events.map(({ action }) => action)).toEqual([
+      'imported',
+      'imported',
+    ])
+    const copy = await roadmapBackup(request.projectId)
+    expect(copy.roadmap.milestones[0]).toMatchObject({
+      id: request.roadmap?.milestones[0]?.id,
+      progress: 85,
+      phase_id: copy.roadmap.phases[0]?.id,
+      wbs_item_ids: [copy.items[0]!.id],
+    })
+    expect(copy.roadmap.phases[0]?.archived_at).not.toBeNull()
+    const collisions = prepareImport(doc, crypto.randomUUID(), destination, true)
+    await expect(sqlImport(collisions)).rejects.toMatchObject({ message: 'import_collision' })
+    expect(await roadmapBackup(id)).toEqual(snapshot)
   })
 })

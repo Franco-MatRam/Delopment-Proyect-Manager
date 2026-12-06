@@ -81,3 +81,30 @@ dnd-kit y cuenta con una alternativa de teclado. PGlite se usa únicamente para 
   sus identificadores y la migración SQL adicional amplía una restricción sin reescribir filas.
   La V0.1.1 inicia un versionado independiente y no introduce estados de ejecución ni módulos de
   planificación.
+
+## 010 — Roadmap de alto nivel en V0.1.2
+
+- El PDF de la V0.1.1 describe Supabase y Roadmap como futuros y agrupa Roadmap, Backlog y
+  Kanban en planificación. Prima el alcance de esta entrega: la infraestructura V0.1.1 ya se
+  completó y V0.1.2 incorpora solo Roadmap. No se implementan tareas, dependencias ni Gantt.
+- Se mantienen un modelo y una consulta de Roadmap por proyecto para Lista y Temporal.
+  Objetivo y entregable son campos de planificación en fases e hitos, no catálogos ni copias
+  del WBS. Los hitos pueden estar **Sin fase**. Fecha, prioridad, estado y avance no se
+  propagan a otros registros; tampoco se calculan automáticamente entre sí.
+- Una fase archivada oculta efectivamente sus hitos sin cambiar sus marcas propias. Se puede
+  ordenar entre hermanos activos mediante un intercambio con las dos versiones esperadas.
+  Mover un hito a otra fase lo añade al final del destino.
+- El vínculo N:M usa UUID de WBS y no guarda nombres ni códigos. Para preservar el historial
+  y evitar pérdida silenciosa, la eliminación WBS se rechaza si cualquier elemento de la rama
+  sigue vinculado a un hito; archivar en cualquiera de los módulos no quita vínculos.
+- La copia completa pasa a esquema 2 y cubre ambos módulos en una sola lectura y escritura.
+  El intercambio WBS y las copias anteriores se conservan. Al recuperar se remapean los UUID,
+  salvo que el usuario solicite conservarlos y estén libres; no se importan permisos ni historial.
+
+## 011 — Un ejemplo compartido entre módulos
+
+Cuando aporte valor, las plantillas de módulos nuevos continuarán el
+[mismo proyecto de software](examples/software-project.json), en lugar de inventar un escenario
+por módulo. La [plantilla del Roadmap](examples/software-project-roadmap.json) usa una copia
+completa para que sus hitos apunten al WBS de la copia. Estas plantillas se importan
+explícitamente; no cambian el carácter generalista de los módulos ni precargan proyectos nuevos.

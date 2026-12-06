@@ -37,3 +37,21 @@ it('accepts an empty project list but rejects an incompatible response', async (
     repositoryWith(async () => Response.json({ projects: [] })).listProjects(),
   ).rejects.toMatchObject({ code: 'database' })
 })
+
+it('never sends a V2 recovery to the legacy WBS RPC when the migration is missing', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ code: 'PGRST202', message: 'Not found' }, { status: 404 }))
+  await expect(
+    repositoryWith(fetch).importStructure({
+      requestId: crypto.randomUUID(),
+      projectId: crypto.randomUUID(),
+      destination: { kind: 'new', project: { name: 'Copia completa', description: '' } },
+      items: [],
+      references: [],
+      roadmap: { phases: [], milestones: [] },
+    }),
+  ).rejects.toMatchObject({ code: 'database_setup' })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(String(fetch.mock.calls[0]?.[0])).toContain('/rpc/import_project_backup')
+})

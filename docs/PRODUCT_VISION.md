@@ -15,11 +15,12 @@ Por ejemplo, en un proyecto de software la rama «Modelo de datos» puede conten
 Árbol, diagrama y tabla muestran el mismo WBS. No son copias ni etapas distintas. El historial
 permite revisar cambios de alcance; archivar una rama la retira de la vista activa sin borrarla.
 
-## Alcance de la primera versión
+## Alcance actual
 
-La V0.1.1 incluye proyectos, WBS, referencias, historial e intercambio de datos. La demostración
-persiste en el navegador. El acceso compartido queda preparado con Supabase, sin instancia remota
-configurada para esta entrega.
+La V0.1.1 establece proyectos, WBS, referencias, historial e intercambio de datos. La V0.1.2
+añade el Roadmap para organizar objetivos, hitos y entregables por fases, sin exigir fechas.
+El WBS sigue siendo el alcance; el Roadmap planifica cuándo conviene alcanzar sus hitos.
+Los vínculos son opcionales y por UUID. El modo local y Supabase no mezclan sus datos.
 
 Si más adelante se incorpora la ejecución, las tareas podrán referenciar entregables del WBS
 por UUID. Sus fechas, responsables, estados de ejecución y progreso no pertenecen al modelo del

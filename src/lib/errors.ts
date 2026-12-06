@@ -16,7 +16,12 @@ const messages = {
   invalid_depth: 'La estructura admite un máximo de cuatro niveles.',
   item_archived: 'Este elemento está archivado. Restáuralo antes de editarlo.',
   delete_active: 'Solo puedes eliminar permanentemente elementos archivados.',
-  delete_dependency: 'No se eliminó la rama porque otros registros aún dependen de ella.',
+  delete_dependency:
+    'No se eliminó la rama porque otros registros aún dependen de ella. Si está vinculada a un hito del Roadmap, quita ese vínculo primero.',
+  roadmap_phase: 'La fase seleccionada no está disponible en este proyecto.',
+  phase_archived: 'Restaura primero la fase archivada.',
+  roadmap_link:
+    'Uno o más elementos WBS vinculados no existen en este proyecto. Revisa los vínculos.',
   delete_conflict: 'La rama cambió en otra sesión. Cierra la confirmación y vuelve a revisarla.',
   invalid_input: 'Revisa los datos introducidos y vuelve a intentarlo.',
   forbidden: 'No tienes permiso para realizar esta operación en el proyecto.',

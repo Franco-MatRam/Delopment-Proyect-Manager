@@ -1,6 +1,28 @@
 # Historial de cambios
 
-## Sin publicar
+## 0.1.2 — Project Roadmap
+
+- Fases e hitos con fechas opcionales, objetivos, entregables, criterios, progreso manual,
+  referencias seguras y vínculos N:M a elementos WBS del mismo proyecto.
+- Lista y vista temporal por meses o trimestres, con filtros, selección y borrador compartidos.
+  Orden manual, archivado, restauración e historial por registro y proyecto.
+- IndexedDB compatible con los datos anteriores y migración incremental de Supabase con RLS,
+  historial transaccional y revisión esperada. El WBS no cambia su modelo de alcance ni puede
+  eliminar permanentemente una rama aún vinculada.
+- Copias completas JSON v2 con Roadmap y vínculos remapeables. Siguen siendo legibles las copias
+  V0.1.1; los formatos parciales del WBS no cambian.
+- Plantilla opcional que reúne el WBS de software existente y un Roadmap de ejemplo vinculado.
+- Séptima migración aplicada en la instancia autorizada tras un dry-run. Pasaron las cuatro
+  pruebas de integración alojada y se verificó que la migración no cambió los datos del WBS.
+- Sincronización de cambios guardados de proyectos, WBS y Roadmap con canales privados de
+  Realtime. Migración adicional aplicada en la instancia alojada autorizada tras un dry-run.
+
+## Infraestructura de la V0.1.1
+
+- Infraestructura de Supabase para la V0.1.1: cliente centralizado, compatibilidad con la clave
+  `anon` heredada, recuperación de sesión y errores de conexión sin cambiar al modo local.
+- Guía de instalación y suite optativa de Auth/PostgREST. Las seis migraciones existentes se
+  aplicaron y la suite pasó en la instancia alojada autorizada; no se incrementa la versión funcional.
 
 - Flujo de GitHub Actions para compilar el modo conectado y publicar en GitHub Pages sin cambiar
   el modo local ni desplegar la base de datos.
