@@ -1582,6 +1582,11 @@ a.nav-item:hover {
   .chrome-meta {
     font-size: 0.7rem;
   }
+  .chrome-meta:has(.realtime-status) {
+    display: grid;
+    justify-items: end;
+    gap: 1px;
+  }
   .section-heading {
     flex-wrap: wrap;
     padding: 11px;

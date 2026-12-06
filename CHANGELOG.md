@@ -14,6 +14,8 @@
 - Plantilla opcional que reúne el WBS de software existente y un Roadmap de ejemplo vinculado.
 - Séptima migración aplicada en la instancia autorizada tras un dry-run. Pasaron las cuatro
   pruebas de integración alojada y se verificó que la migración no cambió los datos del WBS.
+- Sincronización de cambios guardados de proyectos, WBS y Roadmap con canales privados de
+  Realtime. Migración adicional pendiente de autorización para aplicarse al remoto.
 
 ## Infraestructura de la V0.1.1
 

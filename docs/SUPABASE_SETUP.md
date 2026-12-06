@@ -42,8 +42,9 @@ npx.cmd --yes supabase@3.5.0 migration list --remote
 npx.cmd --yes supabase@3.5.0 db push --remote --dry-run
 ```
 
-Confirma que el proyecto enlazado es el correcto. En una instancia V0.1.1 actualizada, la
-simulación debe listar únicamente **`20261205000100`**. En una base nueva, lista las siete:
+Confirma que el proyecto enlazado es el correcto. Si la instancia ya tiene el Roadmap, la
+simulación debe listar únicamente **`20261205000200`** si aún no tiene Realtime. En una base
+nueva, lista las ocho:
 
 1. `20261203000100`: perfiles, proyectos, miembros, WBS, referencias, actividad y RLS.
 2. `20261203000200`: operaciones WBS y validación jerárquica.
@@ -54,6 +55,8 @@ simulación debe listar únicamente **`20261205000100`**. En una base nueva, lis
 7. [`20261205000100`](../supabase/migrations/20261205000100_project_roadmap.sql): fases, hitos,
    vínculos WBS, auditoría, RLS y RPC para las copias completas V2. No reescribe filas del WBS
    ni invalida los recibos de importación de la V0.1.1.
+8. [`20261205000200`](../supabase/migrations/20261205000200_workspace_realtime.sql): señales
+   privadas de actualización para proyectos, WBS y Roadmap, sin modificar filas existentes.
 
 La CLI aplica solo las pendientes, en orden de fecha. Si el historial remoto no coincide con el
 esperado, o ya existen tablas con esos nombres pero no aparecen en el historial, revisa la
@@ -133,7 +136,18 @@ este paso usa la instancia alojada.
 
 En la segunda PC, inicia sesión de forma independiente con la misma cuenta autorizada. Abre
 el mismo proyecto y verifica lo escrito desde la primera. Cambia un elemento desde la segunda
-y recarga la primera; debe aparecer el cambio. No se requiere ni se implementa tiempo real.
+y comprueba que aparece en la primera sin recargar cuando ambas indiquen **En tiempo real**.
+
+### Activar la sincronización entre equipos
+
+La migración [20261205000200](../supabase/migrations/20261205000200_workspace_realtime.sql)
+usa Supabase Realtime Broadcast privado. No requiere añadir tablas a la publicación de cambios
+ni desactivar RLS. Con la instancia de destino confirmada, ejecuta
+`npx.cmd supabase@3.5.0 db push --remote --dry-run`: si ya tiene las siete migraciones
+anteriores, solo debe mostrar esta. Aplica con `db push --remote` solo con autorización y
+comprueba que ambos equipos indiquen **En tiempo real**. Para incluir las pruebas con WebSocket
+real en la suite conectada, define `$env:PM_TEST_REALTIME = '1'` antes de ejecutarla en el
+entorno de pruebas. Las pruebas crean proyectos separados.
 
 ## 6. Validar la infraestructura
 
@@ -166,7 +180,7 @@ puntualmente un corte de guardado en cada módulo para verificar que no se pierd
 
 - [ ] Proyecto independiente identificado; Data API activa, acceso automático desactivado,
       RLS automático activo y registro público y anónimo desactivados.
-- [ ] Las siete migraciones figuran aplicadas; todas las tablas privadas tienen RLS y
+- [ ] Las migraciones autorizadas figuran aplicadas; todas las tablas privadas tienen RLS y
       `fpm_private` queda fuera de la Data API.
 - [ ] Inicio con credenciales válidas, rechazo de credenciales erróneas, recuperación de
       sesión tras recarga y cierre en el equipo actual.

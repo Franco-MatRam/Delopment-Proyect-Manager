@@ -12,7 +12,9 @@ instancia Supabase autorizada. Checklist manual pendiente; no se publicó el fro
   Temporal comparten selección y borrador, con filtros, historial y propiedades contraíbles.
 - Vista temporal de seis meses o cuatro trimestres, navegación por periodo o mes, indicador de hoy
   y sección de elementos sin fecha. Las fases con una sola fecha muestran ese extremo, no un
-  intervalo supuesto. No hay tareas, Gantt, Backlog, Kanban, Dashboard ni sincronización en tiempo real.
+  intervalo supuesto. No hay tareas, Gantt, Backlog, Kanban ni Dashboard.
+- Sincronización de cambios guardados entre PCs en modo conectado. Migración adicional de
+  Realtime preparada; no aplicada en Supabase alojado. Los borradores permanecen locales.
 - Orden manual de fases e hitos activos dentro de su grupo. Archivar una fase oculta sus hitos
   en Activos sin cambiar sus registros ni su archivado propio. Los vínculos N:M al WBS se mantienen
   al renombrar, mover o archivar y bloquean la eliminación permanente hasta que se quiten.
@@ -40,6 +42,9 @@ alojada durante la etapa de infraestructura. Esa validación no cubre el Roadmap
   referencias e historial coincidieron antes y después de migrar, antes de la suite.
 - **Integración alojada:** cuatro pruebas aprobadas en Edge contra Auth y PostgREST, con
   proyectos nuevos de prueba. Se verificaron RLS, permisos y acceso por proyecto.
+- **Realtime en Docker:** siete pruebas conectadas aprobadas. Se verificaron notificaciones
+  sin recarga, borradores protegidos, rechazo de canales privados ajenos y consulta periódica
+  sin WebSocket. La migración de Realtime sigue pendiente en la instancia alojada.
 - **Pendiente:** cerrar las comprobaciones manuales (incluida segunda PC, si se usa).
 
 ## Comprobaciones manuales — Roadmap

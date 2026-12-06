@@ -1,6 +1,7 @@
 import { createClient, isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { WorkspaceError } from '../errors'
 import type { SupabaseConfig } from '../runtime-config'
+import type { SubscribeWorkspace } from '../workspace-realtime'
 import type { Database } from './database'
 import { createSupabaseRepository } from './repository'
 
@@ -18,9 +19,44 @@ export function createConnectedWorkspace({ url, key }: SupabaseConfig) {
     db: { timeout: 30_000 },
   })
   const auth = client.auth
+  const pendingRemoval = new Map<string, Promise<unknown>>()
+
+  const subscribeWorkspace: SubscribeWorkspace = (target, onSignal, onStatus) => {
+    const topic =
+      'projectId' in target ? 'pm:project:' + target.projectId : 'pm:user:' + target.userId
+    let active = true
+    let channel: ReturnType<typeof client.channel> | undefined
+
+    async function join() {
+      await pendingRemoval.get(topic)
+      if (!active) return
+      channel = client.channel(topic, { config: { private: true } })
+      const events = 'projectId' in target ? (['wbs', 'roadmap'] as const) : (['projects'] as const)
+      for (const event of events)
+        channel.on('broadcast', { event }, () => {
+          if (active) onSignal(event)
+        })
+      channel.subscribe((status) => {
+        if (!active) return
+        onStatus(status === 'SUBSCRIBED')
+        if (status === 'SUBSCRIBED') onSignal('resync')
+      })
+    }
+
+    void join()
+    return () => {
+      active = false
+      if (!channel) return
+      const removal = client.removeChannel(channel).finally(() => {
+        if (pendingRemoval.get(topic) === removal) pendingRemoval.delete(topic)
+      })
+      pendingRemoval.set(topic, removal)
+    }
+  }
 
   return {
     repository: createSupabaseRepository(client),
+    subscribeWorkspace,
     async restoreSession(): Promise<WorkspaceUser | null> {
       const { data, error } = await auth.getSession()
       if (error) throw error

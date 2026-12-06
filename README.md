@@ -74,9 +74,14 @@ base vacía que se crea por primera vez; los proyectos guardados no se reemplaza
 
 El estado, la prioridad y el progreso manual del Roadmap no modifican el WBS. La vista temporal
 no es un Gantt: no hay tareas, dependencias ni programación automática. No se incluyen Backlog,
-Kanban, Dashboard ni colaboración en tiempo real.
+Kanban ni Dashboard. El modo conectado sincroniza los cambios guardados entre equipos
+cuando la instancia tiene habilitada la migración de Realtime; no transmite borradores.
 
 ## Supabase: modo conectado
+
+El indicador **En tiempo real** confirma la conexión de sincronización. Si no está disponible,
+**Actualización periódica** indica que se consulta cada cinco segundos mientras la página esté
+visible. La demostración IndexedDB no se sincroniza entre equipos.
 
 Sigue la [guía de configuración y validación](docs/SUPABASE_SETUP.md) para usar un Supabase
 independiente desde dos PCs. El modo conectado requiere la URL del proyecto y una clave

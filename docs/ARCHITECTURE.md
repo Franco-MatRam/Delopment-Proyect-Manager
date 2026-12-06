@@ -84,7 +84,17 @@ escribir en la consulta. Sus anchos, columnas, vista y orientación se validan y
 `localStorage` por proyecto y modo.
 
 Las futuras tareas se referenciarán por UUID de WBS, sin acoplar la jerarquía a datos de
-ejecución. No hay trabajo sin conexión sincronizado, canales realtime ni capa de escritorio.
+ejecución. No hay trabajo sin conexión sincronizado ni capa de escritorio.
+
+## Sincronización entre equipos
+
+En Supabase, los eventos confirmados de actividad, cambios de metadatos y membresía emiten
+señales vacías por canales privados de usuario o del proyecto abierto. La política de lectura
+comprueba identidad o acceso al proyecto. Los canales no transportan filas ni conceden acceso
+a datos: el cliente agrupa las señales e invalida las consultas de TanStack Query pertinentes,
+que vuelven a leer mediante los RPC existentes. Las reconexiones resincronizan y, si falta el
+canal, una consulta periódica en primer plano cubre la desconexión. Se mantiene la revisión
+esperada de los borradores; no hay edición colaborativa de un mismo campo.
 
 ## Roadmap (V0.1.2)
 

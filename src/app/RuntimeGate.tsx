@@ -116,6 +116,8 @@ function ConnectedGate({ workspace }: { workspace: ConnectedWorkspace }) {
       access={{
         mode: 'supabase',
         email: user.email ?? '',
+        userId: user.id,
+        subscribeWorkspace: workspace.subscribeWorkspace,
         repository: workspace.repository,
         signOut: workspace.signOut,
       }}
