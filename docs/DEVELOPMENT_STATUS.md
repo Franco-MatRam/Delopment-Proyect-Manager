@@ -13,8 +13,8 @@ instancia Supabase autorizada. Checklist manual pendiente; no se publicó el fro
 - Vista temporal de seis meses o cuatro trimestres, navegación por periodo o mes, indicador de hoy
   y sección de elementos sin fecha. Las fases con una sola fecha muestran ese extremo, no un
   intervalo supuesto. No hay tareas, Gantt, Backlog, Kanban ni Dashboard.
-- Sincronización de cambios guardados entre PCs en modo conectado. Migración adicional de
-  Realtime preparada; no aplicada en Supabase alojado. Los borradores permanecen locales.
+- Sincronización de cambios guardados entre PCs en modo conectado. La migración de
+  Realtime está aplicada en Supabase alojado. Los borradores permanecen locales.
 - Orden manual de fases e hitos activos dentro de su grupo. Archivar una fase oculta sus hitos
   en Activos sin cambiar sus registros ni su archivado propio. Los vínculos N:M al WBS se mantienen
   al renombrar, mover o archivar y bloquean la eliminación permanente hasta que se quiten.
@@ -44,7 +44,11 @@ alojada durante la etapa de infraestructura. Esa validación no cubre el Roadmap
   proyectos nuevos de prueba. Se verificaron RLS, permisos y acceso por proyecto.
 - **Realtime en Docker:** siete pruebas conectadas aprobadas. Se verificaron notificaciones
   sin recarga, borradores protegidos, rechazo de canales privados ajenos y consulta periódica
-  sin WebSocket. La migración de Realtime sigue pendiente en la instancia alojada.
+  sin WebSocket.
+- **Migración de Realtime en Supabase alojado:** el dry-run listó únicamente
+  `20261205000200`, sin semillas. Tras aplicarla, la CLI confirmó las ocho migraciones.
+  Pasaron las siete pruebas conectadas, incluidas sincronización sin recarga, protección de
+  borradores, aislamiento de canales privados y actualización periódica sin WebSocket.
 - **Pendiente:** cerrar las comprobaciones manuales (incluida segunda PC, si se usa).
 
 ## Comprobaciones manuales — Roadmap
